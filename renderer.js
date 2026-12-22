@@ -58,6 +58,7 @@ const els = {
   sizePanel: $('#size-panel'),
   settingsPanel: $('#settings-panel'),
   btnSettings: $('#btn-settings'),
+  btnSettingsLib: $('#btn-settings-lib'),   // shelf toolbar gear — opens the SAME panel (language switch on the home page)
   sizeSlider: $('#size-slider'),
   sizePct: $('#size-pct'),
   sizeMinus: $('#size-minus'),
@@ -1901,7 +1902,7 @@ function syncInLibraryClass() {
 }
 document.addEventListener('click', (e) => {
   if (els.lightPanel.classList.contains('hidden') && els.sizePanel.classList.contains('hidden') && els.settingsPanel.classList.contains('hidden')) return;
-  if (e.target.closest && e.target.closest('#light-panel, #size-panel, #settings-panel, #btn-light, #btn-light-lib, #btn-size, #btn-settings')) return;
+  if (e.target.closest && e.target.closest('#light-panel, #size-panel, #settings-panel, #btn-light, #btn-light-lib, #btn-size, #btn-settings, #btn-settings-lib')) return;
   closePanels();
 });
 
@@ -2297,6 +2298,7 @@ els.lightMinus.addEventListener('click', () => lightStepBy(-LIGHT_STEP));
 els.lightPlus.addEventListener('click', () => lightStepBy(LIGHT_STEP));
 $('#btn-size').addEventListener('click', toggleSizePanel);
 els.btnSettings.addEventListener('click', toggleSettingsPanel);
+els.btnSettingsLib.addEventListener('click', toggleSettingsPanel);   // shelf gear: same panel, same toggle
 els.settingsPanel.querySelectorAll('input[name="esc-action"]').forEach((r) => {
   r.addEventListener('change', () => { try { localStorage.setItem('pw-esc-action', r.value); } catch (e) {} });
 });

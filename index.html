@@ -37,6 +37,8 @@
         <div class="lib-actions">
           <button id="btn-theme-lib" class="icon-btn" data-i18n-title="theme.toggle" title="切换主题"></button>
           <button id="btn-light-lib" class="icon-btn" data-i18n-title="light.title" title="背光灯">✦</button>
+          <!-- 设置（齿轮）：书架上也能打开 #settings-panel（切换语言等），与正文页顶栏同一面板 -->
+          <button id="btn-settings-lib" class="icon-btn" data-i18n-title="settings.title" title="设置">⚙</button>
           <button id="btn-open-lib" class="kindle-btn small" data-i18n="open.book">＋ 打开书籍</button>
           <button id="btn-open-dir" class="kindle-btn small" data-i18n="open.dir">打开目录</button>
         </div>
@@ -175,13 +177,14 @@
     <!-- Settings (tasks_3#5): "按下 Esc 时" radio group — choice persists to localStorage pw-esc-action.
          Language switcher: same pattern, persisted to pw-lang; change re-translates the UI live. -->
     <div id="settings-panel" class="hidden">
+      <!-- 每个设置项独占一行（CSS: #settings-panel 纵向 flex）；行内文字在前、单选框在后，水平居中对齐 -->
       <div class="lp-head"><span data-i18n="settings.escTitle">选择ESC键的功能</span></div>
-      <label class="set-row"><input type="radio" name="esc-action" value="quit"><span data-i18n="settings.escQuit">退出程序</span></label>
-      <label class="set-row"><input type="radio" name="esc-action" value="tray"><span data-i18n="settings.escTray">最小化到托盘</span></label>
-      <label class="set-row"><input type="radio" name="esc-action" value="noodle"><span data-i18n="settings.escNoodle">盖泡面</span></label>
+      <label class="set-row"><span data-i18n="settings.escQuit">退出程序</span><input type="radio" name="esc-action" value="quit"></label>
+      <label class="set-row"><span data-i18n="settings.escTray">最小化到托盘</span><input type="radio" name="esc-action" value="tray"></label>
+      <label class="set-row"><span data-i18n="settings.escNoodle">盖泡面</span><input type="radio" name="esc-action" value="noodle"></label>
       <div class="lp-head lang-head"><span data-i18n="settings.language">界面语言</span></div>
-      <label class="set-row"><input type="radio" name="lang" value="zh-CN">简体中文</label>
-      <label class="set-row"><input type="radio" name="lang" value="en-US">English</label>
+      <label class="set-row"><span>简体中文</span><input type="radio" name="lang" value="zh-CN"></label>
+      <label class="set-row"><span>English</span><input type="radio" name="lang" value="en-US"></label>
     </div>
 
     <!-- TOC drawer -->

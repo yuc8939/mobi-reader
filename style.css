@@ -723,13 +723,17 @@ body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
 .size-row { display: flex; align-items: center; gap: 12px; }
 #size-panel .w-head { margin-top: 12px; }   /* gap between the size row and the weight row */
 
-/* ---------- settings panel ("按下 Esc 时") — same e-paper strip as light/size ----------
+/* ---------- settings panel ("按下 Esc 时" / 界面语言) — same e-paper strip as light/size ----------
     Identical chrome to #light-panel/#size-panel (same top calc, z 49, paper texture):
-    it reads as part of the display, never a floating card. NO in-library override:
-    on view switches renderer.js hides it explicitly instead of repositioning it. */
+    it reads as part of the display, never a floating card. Layout: VERTICAL stack —
+    every setting item occupies exactly one row; inside a .set-row the label text and
+    its radio sit side by side, vertically centered (align-items:center). The shelf
+    (#btn-settings-lib) opens the same panel, so it needs the SAME in-library top
+    overrides as #light-panel: clear the in-flow #lib-header (~50px), or the search
+    row on a populated shelf (~98px). On view switches renderer.js still hides it. */
 #settings-panel {
   position: absolute; top: calc(var(--bezel) + var(--topbar-h)); left: var(--bezel); right: var(--bezel); z-index: 49;
-  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;   /* tasks_4#3: title + three options on one row */
+  display: flex; flex-direction: column; align-items: stretch;   /* one setting per row */
   padding: 12px 16px;
   background-color: var(--paper);
   background-image:
@@ -737,10 +741,15 @@ body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
     repeating-linear-gradient(90deg, rgba(0,0,0,.009) 0 1px, transparent 1px 3px);
   border-bottom: 1px solid var(--rule);
 }
+/* Shelf clearance — mirrors the #light-panel overrides above (same constants):
+   empty shelf clears #lib-header; populated shelf also clears the search row. */
+#app.in-library #settings-panel { top: calc(var(--bezel) + 50px); }
+#app.in-library.lib-populated #settings-panel { top: calc(var(--bezel) + 98px); }
 .set-row {
-  display: flex; align-items: center; gap: 8px; padding: 4px 0;
+  display: flex; align-items: center; gap: 8px; padding: 4px 0;   /* text and radio on one horizontal line */
   color: var(--ink); font-size: 13px; cursor: pointer;
 }
+#settings-panel .lang-head { margin-top: 10px; }   /* gap between the ESC group and the language group */
 /* tasks_4#3: native radio accent follows the body ink — no default blue */
 #settings-panel input[type="radio"] { accent-color: var(--ink) }
 /* − / + : no resting button frame at all — just the glyph, flex-centered so it

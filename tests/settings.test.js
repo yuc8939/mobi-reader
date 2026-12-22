@@ -64,20 +64,19 @@ test('A3 settings panel structure pin (index.html): hidden by default, three esc
   const mPanel = /<div id="settings-panel"([^>]*)>/.exec(html);
   assert(mPanel, '#settings-panel must exist in index.html');
   assert(/class="[^"]*\bhidden\b"/.test(mPanel[1]), '#settings-panel must start with the hidden class (got: ' + mPanel[1].trim() + ')');
-  // exactly three radios wrapped in set-row labels; order, values and label texts pinned verbatim
-  const rows = [...html.matchAll(/<label class="set-row"><input type="radio" name="esc-action"([^>]*)>([\s\S]*?)<\/label>/g)];
+  // exactly three radios wrapped in set-row labels; order, values and label texts pinned verbatim.
+  // Row shape (one setting per row): <span data-i18n="…">text</span> FIRST, radio AFTER —
+  // the two sit side by side on one horizontal line (.set-row flex + align-items:center).
+  const rows = [...html.matchAll(/<label class="set-row"><span data-i18n="([^"]+)">([^<]*)<\/span><input type="radio" name="esc-action"([^>]*)><\/label>/g)];
   assertEq(rows.length, 3, 'exactly three <input type="radio" name="esc-action"> wrapped in set-row labels');
   const vals = [];
   const texts = [];
   for (const r of rows) {
-    const mV = /value="([^"]*)"/.exec(r[1]);
-    assert(mV, 'each esc-action radio needs a value attribute: <input' + r[1] + '>');
+    texts.push([r[1], r[2]]);   // i18n key + visible text, verbatim
+    const mV = /value="([^"]*)"/.exec(r[3]);
+    assert(mV, 'each esc-action radio needs a value attribute: <input' + r[3] + '>');
     vals.push(mV[1]);
-    assert(!/\bchecked\b/.test(r[1]), 'no radio may carry a checked attribute (renderer syncEscRadios decides): <input' + r[1] + '>');
-    // i18n: labels ride on <span data-i18n="…">; pin the visible text verbatim
-    const mS = /<span data-i18n="([^"]+)">([^<]*)<\/span>/.exec(r[2].trim());
-    assert(mS, 'each esc-action label must wrap its text in <span data-i18n="…">: got ' + r[2].trim());
-    texts.push([mS[1], mS[2]]);
+    assert(!/\bchecked\b/.test(r[3]), 'no radio may carry a checked attribute (renderer syncEscRadios decides): <input' + r[3] + '>');
   }
   assertEq(vals.join(','), 'quit,tray,noodle', 'radio value order must be exactly quit/tray/noodle (got: ' + vals.join(',') + ')');
   // each span's key must exist in both locale packs, with the original Chinese wording
@@ -101,6 +100,26 @@ test('A3 settings panel structure pin (index.html): hidden by default, three esc
   assert(headerClose > topbarOpen, '#topbar must close after it opens in index.html');
   const btnAt = html.indexOf('id="btn-settings"');
   assert(btnAt > topbarOpen && btnAt < headerClose, '#btn-settings must sit inside #topbar (before </header>)');
+});
+
+test('A3b shelf toolbar gear: #btn-settings-lib lives in .lib-actions and opens the SAME settings panel', () => {
+  const html = readSrc('index.html');
+  // static pin: the gear sits inside the shelf's .lib-actions row, standard icon-btn chrome
+  const mBtn = /<button id="btn-settings-lib"([^>]*)>/.exec(html);
+  assert(mBtn, '#btn-settings-lib button must exist in index.html (shelf language switch)');
+  assert(/class="[^"]*\bicon-btn\b"/.test(mBtn[1]), '#btn-settings-lib must carry the icon-btn class (got: ' + mBtn[1].trim() + ')');
+  assert(/data-i18n-title="settings\.title"/.test(mBtn[0]), '#btn-settings-lib must localize its tooltip via data-i18n-title="settings.title"');
+  const libOpen = html.indexOf('<div class="lib-actions">');
+  assert(libOpen >= 0, '.lib-actions must exist in index.html');
+  const btnAt = html.indexOf('id="btn-settings-lib"');
+  const libClose = html.indexOf('</div>', libOpen);
+  assert(btnAt > libOpen && btnAt < libClose, '#btn-settings-lib must sit inside .lib-actions (before its </div>)');
+  // behavior pin: clicking the shelf gear opens #settings-panel (real renderer path)
+  const { w } = setup();
+  const panel = w.document.getElementById('settings-panel');
+  assert(panel, '#settings-panel must exist in the loaded DOM');
+  w.document.getElementById('btn-settings-lib').click();
+  assert(!panel.classList.contains('hidden'), 'clicking #btn-settings-lib opens the settings panel');
 });
 
 test('A4 settings panel CSS pin (style.css): base rule top == calc(var(--bezel) + var(--topbar-h)), z-index exactly 49', () => {
@@ -215,7 +234,7 @@ test('A5 settings panel HTML pin: head reads 选择ESC键的功能; the old bare
   assert(!/<span>设置<\/span>/.test(block), 'the old bare 设置 title span must be gone from the panel');
 });
 
-test('A6 settings panel CSS pin: one-row flex layout + radio accent-color follows body ink', () => {
+test('A6 settings panel CSS pin: one-setting-per-row column layout + radio accent-color follows body ink', () => {
   const css = readSrc('style.css');
   // first `#settings-panel {` rule whose body declares position: — the base rule (same scan as A4)
   let i = -1, body = null;
@@ -226,8 +245,20 @@ test('A6 settings panel CSS pin: one-row flex layout + radio accent-color follow
     const cand = css.slice(open + 1, css.indexOf('}', open));
     if (/position:/.test(cand)) { body = cand; break; }
   }
-  assert(/display:\s*flex/.test(body), '#settings-panel base rule must declare display:flex (one-row layout)');
-  assert(/align-items:\s*center/.test(body), '#settings-panel base rule must declare align-items:center');
+  assert(/display:\s*flex/.test(body), '#settings-panel base rule must declare display:flex');
+  // one setting per row: vertical stack, rows stretch full width (no wrap — column layout)
+  assert(/flex-direction:\s*column/.test(body), '#settings-panel base rule must declare flex-direction:column (one setting per row)');
+  assert(/align-items:\s*stretch/.test(body), '#settings-panel base rule must declare align-items:stretch (full-width rows)');
+  // inside a .set-row the label text and its radio share one horizontal line, vertically centered
+  const mRow = /\.set-row\s*\{([^}]*)\}/.exec(css);
+  assert(mRow, '.set-row rule must exist in style.css');
+  assert(/display:\s*flex/.test(mRow[1]), '.set-row must declare display:flex (text + radio on one line)');
+  assert(/align-items:\s*center/.test(mRow[1]), '.set-row must declare align-items:center (horizontal alignment of text and radio)');
+  // shelf clearance mirrors #light-panel: empty shelf ~50px, populated shelf ~98px
+  assert(/#app\.in-library\s+#settings-panel\s*\{\s*top:\s*calc\(var\(--bezel\)\s*\+\s*50px\);\s*\}/.test(css),
+    'style.css must give #settings-panel the in-library top override (clears #lib-header)');
+  assert(/#app\.in-library\.lib-populated\s+#settings-panel\s*\{\s*top:\s*calc\(var\(--bezel\)\s*\+\s*98px\);\s*\}/.test(css),
+    'style.css must give #settings-panel the lib-populated top override (clears the search row)');
   assert(/#settings-panel input\[type="radio"\]\s*\{\s*accent-color:\s*var\(--ink\)\s*\}/.test(css),
     'style.css must contain #settings-panel input[type="radio"] { accent-color: var(--ink); }');
 });
