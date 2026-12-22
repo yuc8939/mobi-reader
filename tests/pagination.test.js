@@ -32,6 +32,17 @@ const MIXED = '<p height="1em" width="0pt" align="justify">' + T1 + '</p>' +
   '<p height="1em" width="0pt" align="center"><img align="baseline" height="900" src="777.jpg" width="800"></img></p>' +
   '<p height="1em" width="0pt" align="justify">' + T2 + '</p>';
 
+// Regression fixture (bad1.azw3 ch1): ONE top-level <p> that spans several pages
+// with a block image in the middle — page cuts fall INSIDE it, so its display
+// clones go through sliceTextNodes (the slicing path), never the whole-clone
+// path. Before the IMG/HR guard, the empty-shell prune deleted in-range <img>s
+// from sliced clones (an img has textContent === '' and querySelector('img,hr')
+// only searches descendants), so 13 of the chapter's 21 images never rendered.
+const SPAN_A = '回望过去岁月峥嵘征程漫漫'.repeat(14);   // 12*14 = 168 chars
+const SPAN_B = '薪火相传接续奋斗'.repeat(10);           // 8*10 = 80 chars
+const SPANIMG = '<p height="1em" width="0pt" align="justify">' + SPAN_A +
+  '<img align="baseline" height="900" src="span.jpg" width="800"></img>' + SPAN_B + '</p>';
+
 // ---------- helpers ----------
 const DEFAULTS = { lineH: 28, charsPerLine: 14, imgH: 200, viewport: 220 };
 
@@ -217,6 +228,52 @@ test('page table has one entry per page; every page (incl. the last) renders con
     assert(hasText || hasImg,
       'page ' + k + (k === pages - 1 ? ' (LAST)' : '') + ' renders visible content (not blank)');
   }
+});
+
+// ---------- regression: images inside a SPANNING child (bad1.azw3 ch1) ----------
+// The whole chapter is ONE top-level <p>; with >1 page, every display clone of
+// it is built by sliceTextNodes — the path whose empty-shell prune used to
+// delete in-range <img>s (no textContent, no descendant img/hr => "empty shell").
+test('spanning child: block image inside survives slicing exactly once, text kept', async () => {
+  const { w } = setup(SPANIMG);
+  await w.repaginateNow();
+  const cuts = w.__internals.pageCharCuts.slice();
+  const pages = cuts.length - 1;
+  assert(pages >= 2, 'fixture spans multiple pages so a cut falls inside the child (got ' + pages + ')');
+  const allText = [];
+  const allImgs = [];
+  for (let k = 0; k < pages; k++) {
+    allText.push(pageText(w, k));
+    allImgs.push(...pageImgSrcs(w, k));
+  }
+  assertEq(JSON.stringify(allImgs), JSON.stringify(['span.jpg']),
+    'the image inside the spanning child appears exactly once across all pages');
+  assertEq(allText.join(''), SPAN_A + SPAN_B,
+    'text around the image is preserved in order (no slicing loss)');
+});
+
+test('sliceTextNodes: IMG/HR guard — in-range kept, out-of-range still dropped', async () => {
+  const { w } = setup('<p>占位</p>');
+  // Detached root in raw filtered-char coords: AAAA=[0,4), img@acc=4, hr, BBBB=[4,8)
+  const mkRoot = () => {
+    const d = w.document.createElement('div');
+    d.innerHTML = '<span>AAAA</span><img src="a.jpg"></img><hr></hr><span>BBBB</span>';
+    return d;
+  };
+  // Window covering the img position (acc=4 in [2,6)): must survive the prune.
+  const r1 = mkRoot();
+  w.sliceTextNodes(r1, 2, 6);
+  assertEq(r1.querySelectorAll('img').length, 1, 'in-range IMG survives the empty-shell prune');
+  assertEq(r1.querySelectorAll('hr').length, 1, 'HR survives (cloneFrom keeps it too)');
+  assertEq([...r1.querySelectorAll('span')].map((s) => s.textContent).join(''), 'AABB',
+    'text on both sides of the image is sliced to the window');
+  // Window excluding the img (acc=4 >= hi=3): stray pass must still drop it.
+  const r2 = mkRoot();
+  w.sliceTextNodes(r2, 0, 3);
+  assertEq(r2.querySelectorAll('img').length, 0, 'out-of-range IMG dropped by the stray pass');
+  assertEq(r2.querySelectorAll('hr').length, 1, 'HR kept even on a page without the image');
+  assertEq([...r2.querySelectorAll('span')].map((s) => s.textContent).join(''), 'AAA',
+    'out-of-range text emptied and its shell pruned');
 });
 
 // (tests are registered into the shared harness; tests/run.js drives them)

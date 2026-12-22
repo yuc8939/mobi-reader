@@ -740,6 +740,13 @@ function sliceTextNodes(root, lo, hi) {
     for (let i = all.length - 1; i >= 0; i--) {
       const el = all[i];
       if (el === root) continue;
+      // IMG/HR carry no textContent of their own, so the shell test below would
+      // delete them even when in range — while cloneFrom() keeps both (probe and
+      // display must agree or pagination measures images the overlay then drops).
+      // Out-of-range imgs are already gone via the stray pass above; an hr is
+      // always kept by cloneFrom. <br> is NOT protected: buildMap gives it no
+      // range, so both paths drop it consistently.
+      if (el.tagName === 'IMG' || el.tagName === 'HR') continue;
       if (!el.textContent.trim() && !el.querySelector('img,hr')) el.remove();
     }
   }
