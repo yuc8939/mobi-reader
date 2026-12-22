@@ -17,8 +17,8 @@ jobs:
           - os: windows-latest
             artifact_name: windows-portable
             artifact_path: dist/*.exe
-          - os: macos-latest
-            artifact_name: macos-dmg
+          - os: macos-15-intel
+            artifact_name: macos-universal-dmg
             artifact_path: dist/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
@@ -37,8 +37,13 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build portable package
+      - name: Build Windows portable package
         run: npm run dist
+        if: matrix.os == 'windows-latest'
+
+      - name: Build universal macOS package
+        run: npm run dist -- --mac --universal
+        if: matrix.os == 'macos-15-intel'
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
