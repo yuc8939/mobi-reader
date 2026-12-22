@@ -12,6 +12,13 @@
 - **Zen 全屏**：F11 一键铺满屏幕并隐藏任务栏
 - **多种开书方式**：按钮 / 拖拽 / 命令行参数
 
+## 获取免安装版
+
+前往 [GitHub Releases](https://github.com/yuc8939/mobi-reader/releases/latest) 下载对应系统的文件：
+
+- **Windows**：下载 `.exe` 文件并直接运行，无需安装。
+- **macOS**：下载 `.zip` 文件，解压后打开其中的 `mobi-reader.app`。应用目前未签名或公证，macOS 可能会显示安全提示。
+
 ## 开始使用
 
 需要 **Windows** 系统，并已安装 **Node.js 22 LTS 或更高版本**。

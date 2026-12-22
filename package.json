@@ -1,12 +1,12 @@
 {
   "name": "mobi-reader",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Electron MOBI reader with Kindle PaperWhite-style UI",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node tests/run.js",
-    "dist": "electron-builder"
+    "dist": "electron-builder --publish never"
   },
   "devDependencies": {
     "electron": "^28.3.3",
@@ -38,15 +38,14 @@
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        "nsis"
+        "portable"
       ]
     },
     "mac": {
       "icon": "build/icon.icns",
       "target": [
-        "dmg"
+        "zip"
       ]
-    },
-    "nsis": {}
+    }
   }
 }
