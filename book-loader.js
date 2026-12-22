@@ -27,6 +27,44 @@ const MIME_BY_EXT = {
 // Matches absolute local paths only (Windows "D:\..." or "/..."); leaves data:/blob:/relative alone.
 const ABS_PATH_ATTR = /(src|href)="((?:[A-Za-z]:)?[\\/][^"]+)"/g;
 
+// ---------- invalid image filtering (corrupt/mislabelled KF8 records) ----------
+// Some azw3 files ship auxiliary KF8 records (GESW/FLIS/FCIS/DATP headers, empty
+// payloads) that the parser mislabels as .jpg resources; Chromium then shows a
+// broken-icon placeholder for every one. Sniff REAL content by magic bytes — not
+// by extension — and strip <img> tags whose mobi-res:// target is not a
+// decodable image format. Valid formats: JPEG, PNG, GIF, BMP, WEBP, SVG.
+function isImageBytes(buf) {
+  if (!buf || buf.length < 4) return false;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true; // JPEG SOI
+  if (buf.readUInt32BE(0) === 0x89504e47) return true;                     // PNG
+  if (buf.slice(0, 3).toString('latin1') === 'GIF') return true;           // GIF87a/89a
+  if (buf.slice(0, 2).toString('latin1') === 'BM') return true;            // BMP
+  if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return true;
+  const head = buf.slice(0, 512).toString('utf8').replace(/^\uFEFF/, '').trimStart();
+  if (head.startsWith('<')) return true; // SVG / XML-based image
+  return false;
+}
+
+const IMG_TAG_RE = /<img\b[^>]*>/gi;
+const MOBRES_SRC_RE = /\bsrc="mobi-res:\/\/([^/"']+)\/([^"]*)"/i;
+
+// Remove <img> tags whose mobi-res:// resource is not a real image (or is gone).
+// Only touches URLs hosted by `key` under `resBase`; everything else passes through.
+function stripInvalidImages(html, key, resBase) {
+  if (!html || !key || !resBase) return html;
+  return html.replace(IMG_TAG_RE, (tag) => {
+    const m = tag.match(MOBRES_SRC_RE);
+    if (!m || m[1] !== key) return tag; // not this book's resource — leave alone
+    let file;
+    try { file = decodeURIComponent(m[2]); } catch (e) { return tag; }
+    const target = path.resolve(resBase, file);
+    if (!target.startsWith(resBase + path.sep)) return tag; // traversal guard
+    let buf = null;
+    try { buf = fs.readFileSync(target); } catch (e) { /* missing — strip below */ }
+    return isImageBytes(buf) ? tag : '';
+  });
+}
+
 // key    = the book's shelf key (sha1-16 of the resolved source path) — also the
 //          mobi-res:// URL host, and the subdirectory name under RES_DIR.
 // resBase = that per-book resource directory itself (RES_DIR/key); the parser
@@ -111,7 +149,11 @@ function getChapter(book, id, filepos) {
         return null; // file missing or unreadable — skip this entry
       }
     }).filter(Boolean);
-    const out = { ok: true, html: localizeAssets(ch.html || '', activeKey, activeResBase), css };
+    // localize first (absolute paths -> mobi-res://), then drop <img> tags whose
+    // resource is not a decodable image — corrupt azw3s ship GESW/FLIS/DATP records
+    // mislabelled as .jpg that would otherwise render as broken icons.
+    const localized = localizeAssets(ch.html || '', activeKey, activeResBase);
+    const out = { ok: true, html: stripInvalidImages(localized, activeKey, activeResBase), css };
     if (filepos) {
       const a = anchorAt(book, id, +filepos);
       if (a) { out.anchor = a.text; out.anchorBefore = a.before; out.hint = a.hint; }
@@ -270,4 +312,4 @@ async function importTopLevelBooks(dirPath, files, { registerBook, existingKeys,
   return { ok: true, dir: dirPath, total: files.length, added, skippedExisting, failed };
 }
 
-module.exports = { open, getChapter, localizeAssets, anchorAt, MIME_BY_EXT, BOOK_EXTS, isBookFile, selectDropTarget, scanDirForBooks, yieldToEventLoop, importTopLevelBooks };
+module.exports = { open, getChapter, localizeAssets, stripInvalidImages, isImageBytes, anchorAt, MIME_BY_EXT, BOOK_EXTS, isBookFile, selectDropTarget, scanDirForBooks, yieldToEventLoop, importTopLevelBooks };

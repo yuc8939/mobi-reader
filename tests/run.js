@@ -20,5 +20,6 @@ require('./panel-align.test');
 require('./theme-icons.test');
 require('./settings.test');
 require('./tray-icon.test');
+require('./broken-images.test');
 const { finish } = require('./harness');
 finish('unit tests').then((ok) => process.exit(ok ? 0 : 1));
