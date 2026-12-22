@@ -1,0 +1,32 @@
+[
+  {
+    "file": "synth-legacy-a.mobi",
+    "title": "合成样本·甲",
+    "minChapters": 10,
+    "minTotal": 13253
+  },
+  {
+    "file": "synth-legacy-b.mobi",
+    "title": "合成样本·乙",
+    "minChapters": 8,
+    "minTotal": 11411
+  },
+  {
+    "file": "synth-kf8wrap.mobi",
+    "title": "合成样本·丙",
+    "minChapters": 6,
+    "minTotal": 8822
+  },
+  {
+    "file": "synth-kf8-a.azw3",
+    "title": "Synthetic Sample A",
+    "minChapters": 7,
+    "minTotal": 10284
+  },
+  {
+    "file": "synth-kf8-b.azw3",
+    "title": "Synthetic Sample B",
+    "minChapters": 5,
+    "minTotal": 7320
+  }
+]

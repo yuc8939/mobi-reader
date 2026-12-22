@@ -1,0 +1,866 @@
+/* style.css — Kindle PaperWhite reader, three themes: paper / eink / night */
+:root,
+:root[data-theme="paper"] {
+  --paper: #f5f1e6;
+  --paper-2: #efe9da;
+  --chrome-hi: #ece5d3;
+  --ink: #1d1b16;
+  --ink-soft: #5a5546;
+  --rule: #d6cfba;
+  --accent: #6b6552;
+  --sel: #ddd3b4;
+  --card-shadow: 0 10px 24px -18px rgba(0, 0, 0, .55);
+  --vignette: on;
+}
+:root[data-theme="eink"] {
+  --paper: #fcfcfa;
+  --paper-2: #f1f1ec;
+  --chrome-hi: #e9e9e3;
+  --ink: #141414;
+  --ink-soft: #4c4c46;
+  --rule: #d4d4cc;
+  --accent: #2f2f2a;
+  --sel: #d9d9d0;
+  --card-shadow: none;
+  --vignette: off;
+}
+:root[data-theme="night"] {
+  --paper: #191a1d;
+  --paper-2: #141518;
+  --chrome-hi: #202227;
+  --ink: #d6d3c8;
+  --ink-soft: #98958a;
+  --rule: #34363c;
+  --accent: #a9a493;
+  --sel: #3a3d45;
+  --card-shadow: 0 12px 28px -18px rgba(0, 0, 0, .9);
+  --vignette: off;
+}
+
+/* ---------- device frame (Kindle bezel) + body font stacks ---------- */
+:root {
+  --bezel: 36px;   /* device frame thickness (shared by #app padding, vignette, light veil) */
+  --topbar-h: 40px; /* toolbar (#topbar) border-box total height = padding 8+8 + .icon-btn row (4 + 15×lh:1 + 4 = 23) + border-bottom 1 — the single source of truth for the toolbar's bottom edge; re-derived from declared values by tests/panel-align.test.js */
+  /* device geometry — PLAN TWO: the device (#app) floats in the static
+     fullscreen canvas in BOTH modes, positioned/sized by these variables;
+     renderer.js centers it at startup and rewrites them while dragging /
+     resizing. The w/h defaults are the classic 820×1000 reading area (the
+     renderer shrinks them to fit small screens before centering). */
+  --dev-x: 0px;
+  --dev-y: 0px;
+  --dev-w: 820px;  /* default device width */
+  --dev-h: 1000px; /* default device height */
+  --content-base: 17.9px;   /* base reading font size (adjustable via the Aa panel, persisted) */
+  --content-weight: 400;    /* reading font weight (Aa panel); song/hei = Source Han REAL faces (400/500/600/700/900), kai = 400 or 700 */
+  --content-bold: none;     /* pseudo-bold glow — kai's ladder ONLY (no real faces); song/hei stay none and use real weights */
+  /* UI chrome font — deliberately INDEPENDENT of the reading-font setting
+     (宋/楷/黑 only styles .book-content). Small CJK serif (SimSun/宋体 at
+     11-13px) falls back to its low-quality BITMAP strikes on Windows and reads
+     fuzzy; a modern UI sans (微软雅黑) renders crisp vector glyphs at small
+     sizes — "small but legible" for library / toolbar / TOC text. */
+  --font-ui: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB",
+             "Noto Sans CJK SC", "Source Han Sans SC",
+             "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* Source Han Serif (Noto Serif CJK) FIRST: it ships real weight faces
+     (200..900) / the variable wght axis the Aa weight ladder needs — the
+     Windows bitmap fonts below (SimSun) only have 400/700. */
+  --font-body: "Noto Serif CJK SC", "Source Han Serif SC",
+               Georgia, "Times New Roman", "Songti SC", "STSong", "SimSun", serif;
+}
+:root[data-font="kai"] {
+  /* 楷体保持现状：没有思源楷体，继续用系统楷体栈（只有 400/700 两档）。 */
+  --font-body: "Kaiti SC", "STKaiti", "KaiTi", "DFKai-SB", "BiauKai", "Noto Serif CJK SC", serif;
+  --content-bold: none;   /* kai's UNMODIFIED look is shadow-free: its (pseudo-bold) weight ladder re-anchors here (L1 = none) */
+}
+:root[data-font="hei"] {
+  /* Source Han Sans (Noto Sans CJK) FIRST: real weight faces (200..900) /
+     the variable wght axis — Microsoft YaHei below only has 400/700. */
+  --font-body: "Noto Sans CJK SC", "Source Han Sans SC",
+               "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB",
+               "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font-body);
+  /* NORMAL MODE: the window is frameless + transparent, so the body paints
+     nothing and the DESKTOP shows through around the floating device. */
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* ZEN MODE (F11): an OPAQUE near-black canvas (#zen-bg) sits behind the
+   floating device. It EXPANDS from the device's rect to cover the whole window
+   on entry and contracts back on exit — a pure CSS transition of left/top/
+   width/height (the renderer only sets the start and end rects; it never re-
+   pins the device per frame). The duration MUST match ZEN_ANIM_MS in
+   renderer.js. PLAN TWO: the window itself is already fullscreen from birth
+   and never moves — this transition IS the entire mode switch. */
+#zen-bg {
+  position: fixed;
+  left: 0; top: 0; width: 100%; height: 100%;
+  background: radial-gradient(140% 120% at 50% 0%, #101012 0%, #0a0a0b 55%, #050506 100%);
+  pointer-events: none;
+  opacity: 0;   /* hidden in normal mode (only #app, the device, is visible) */
+  transition: left 350ms cubic-bezier(.22,.61,.36,1), top 350ms cubic-bezier(.22,.61,.36,1),
+              width 350ms cubic-bezier(.22,.61,.36,1), height 350ms cubic-bezier(.22,.61,.36,1);
+}
+html.zen #zen-bg { opacity: 1; }   /* opaque in zen (opacity is NOT transitioned — it snaps) */
+
+/* UI chrome (library, toolbars, TOC, panels, toast) uses the crisp UI sans —
+   the reading-font setting (宋/楷/黑) stays scoped to .book-content. Buttons
+   declare font-family:inherit, so they follow their container. */
+#library, #topbar, #toc-drawer, #light-panel, #size-panel, #settings-panel,
+#lib-menu, #noodle-menu, #loading-badge, #toast, #fn-panel .fn-head {
+  font-family: var(--font-ui);
+}
+
+/* the "device": a wide dark bezel with a subtle textured (bumpy) finish.
+   PLAN TWO: in BOTH modes #app floats inside the static fullscreen canvas,
+   positioned/sized by the --dev-* variables (bezel drag moves it, corner drag
+   resizes it — renderer.js rewrites them). In normal mode everything outside
+   #app is transparent and click-through to the desktop; in zen the opaque
+   #zen-bg fills the rest of the canvas. */
+#app {
+  position: absolute;
+  left: var(--dev-x);
+  top: var(--dev-y);
+  width: var(--dev-w);
+  height: var(--dev-h);
+  display: flex; flex-direction: column;
+  padding: var(--bezel);
+  padding-bottom: calc(var(--bezel) * 2);   /* the bottom bezel is 2× the top one */
+  cursor: grab;   /* the bezel is the drag handle for the whole reading area */
+  border-radius: 18px;
+  background-color: #1d1d23;
+  background-image:
+    radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.07), rgba(255,255,255,0) 55%),
+    radial-gradient(140% 100% at 50% 115%, rgba(0,0,0,.5), rgba(0,0,0,0) 60%),
+    repeating-linear-gradient(112deg, rgba(255,255,255,.016) 0 1px, rgba(255,255,255,0) 1px 3px);
+  /* INSET shadows only (the inner bevel). No OUTER drop shadow: it looked
+     wrong on the transparent background (a dark halo around the rounded
+     corners) and on the near-black zen background. */
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.12),
+    inset 0 -2px 8px rgba(0,0,0,.6);
+}
+/* bottom-right corner: drag to RESIZE the reading area (renderer.js
+   startDeviceResize) in BOTH modes. An INVISIBLE hotzone — no decorative
+   styling. */
+#corner-resize {
+  position: absolute; right: 0; bottom: 0;
+  width: 26px; height: 26px;
+  z-index: 60;
+  cursor: nwse-resize;
+}
+/* while moving / resizing the device, every cursor under the hand follows */
+body.dev-dragging, body.dev-resizing,
+body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
+.hidden { display: none !important; }
+
+/* Subtle e-ink vignette (paper theme only) */
+#app::after {
+  content: "";
+  position: absolute; inset: var(--bezel); bottom: calc(var(--bezel) * 2);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 50;
+  background:
+    radial-gradient(130% 120% at 50% -10%, rgba(255,255,255,.35) 0%, rgba(0,0,0,0) 45%),
+    radial-gradient(120% 130% at 50% 115%, rgba(0,0,0,.05) 0%, rgba(0,0,0,0) 55%);
+}
+:root[data-theme="eink"] #app::after,
+:root[data-theme="night"] #app::after { display: none; }
+
+::selection { background: var(--sel); color: var(--ink); }
+
+/* ---------- Buttons ---------- */
+.icon-btn {
+  font-family: inherit; font-size: 15px;
+  background: transparent; border: none; color: var(--ink-soft);
+  cursor: pointer; padding: 4px 9px; border-radius: 3px; line-height: 1;
+}
+.icon-btn:hover { background: rgba(128,128,128,.14); }
+/* .theme-icon：尺寸对齐 .icon-btn 文本行，--topbar-h 无需重推（panel-align.test.js 守卫） */
+.theme-icon { display: block; width: 15px; height: 15px; }
+.kindle-btn {
+  font-family: inherit; font-size: 15px; letter-spacing: .5px;
+  padding: 10px 36px; border: 1px solid var(--ink-soft);
+  background: transparent; color: var(--ink); border-radius: 4px; cursor: pointer;
+}
+.kindle-btn:hover { background: rgba(128,128,128,.12); }
+.kindle-btn:active { background: rgba(128,128,128,.2); }
+.kindle-btn.small { font-size: 13px; padding: 6px 16px; }
+
+/* ---------- The e-paper's inset frame: ONE overlay ABOVE all screen content ----------
+   The "recessed screen" shadow is the e-paper's own, and it must fall on EVERY
+   part of the paper — body text, toolbars AND the size panel — so it is painted
+   as a single transparent layer (#app::before) above everything inside the
+   screen box, exactly like #app::after (vignette) and #light-veil (backlight).
+   Nothing inside the screen paints its own copy of the frame: the size panel
+   used to redraw the side edges itself, which is why its edges read as a
+   separate card instead of paper. */
+#app::before {
+  content: "";
+  position: absolute; inset: var(--bezel); bottom: calc(var(--bezel) * 2);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 51;   /* above the vignette (50) and the size panel (49); below the veil (55) */
+  background: transparent;
+  box-shadow:
+    inset 0 3px 12px rgba(0,0,0,.40),
+    inset 3px 0 12px rgba(0,0,0,.40),
+    inset -3px 0 12px rgba(0,0,0,.40),
+    inset 0 0 0 1px rgba(0,0,0,.28),
+    inset 0 -1px 0 rgba(255,255,255,.07);
+}
+
+/* ---------- Library / Reader: the "screen" surface (frame lives in #app::before) ---------- */
+#library, #reader {
+  flex: 1; display: flex; flex-direction: column; min-height: 0;
+  position: relative;   /* containing block for the absolute top-bar overlay */
+  background-color: var(--paper);
+  border-radius: 6px;
+  overflow: hidden;
+  /* faint e-ink pixel-grid texture (subtle "凹凸" surface) */
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.013) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.009) 0 1px, transparent 1px 3px);
+}
+
+/* ---------- Library ---------- */
+/* Shelf-card right-click menu (另存为… / 打开所在目录): a true popup on the
+   e-paper — theme-aware paper, thin rule, its OWN shadow (it is a transient
+   system-style menu, unlike the in-paper panels). z 60: above the veil (55)
+   and the toast layer's level, so it is never tinted or covered. */
+#lib-menu {
+  position: absolute; z-index: 60;
+  min-width: 170px; padding: 5px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  box-shadow: var(--card-shadow);
+}
+.lib-menu-item {
+  display: block; width: 100%; text-align: left;
+  font-size: 13px; letter-spacing: .3px;
+  padding: 7px 14px; border: none; border-radius: 3px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.lib-menu-item:hover { background: rgba(128,128,128,.14); }
+.lib-menu-item:active { background: rgba(128,128,128,.22); }
+
+#lib-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 22px 10px; flex: none;
+}
+#lib-header h1 { font-size: 19px; font-weight: 600; letter-spacing: .5px; }
+.lib-actions { display: flex; align-items: center; gap: 10px; }
+
+/* 搜索行（SUBTASKS S2①）：#lib-header 正下方独立一行，仅书架有书时显示。
+   横向 padding 与 header 的 22px 对齐；样式全走 var(--*) → 三主题自动适配。 */
+.lib-search { flex: none; padding: 0 22px 12px; }
+#lib-search-input {
+  background: var(--paper-2); border: 1px solid var(--rule); border-radius: 5px;
+  color: var(--ink); font-family: var(--font-ui); font-size: 13px;
+  padding: 7px 12px; width: 100%; box-sizing: border-box;
+}
+#lib-search-input:focus { border-color: var(--accent); outline: none; }
+
+/* 无匹配态（SUBTASKS S2④）：有书但全部被滤掉 —— 参照 .lib-empty 的居中布局，
+   文案用次级色 --ink-soft；与空态 hero 严格区分。 */
+.lib-nomatch {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 24px;
+}
+#lib-nomatch-text { color: var(--ink-soft); font-size: 15px; margin-bottom: 18px; }
+
+/* 「我的图书馆」书架 mark — 内联 SVG，描边一律 currentColor：颜色随 var(--accent)
+   在三主题（paper/eink/night）自动适配，不新增 per-theme 变量、零外部资源。 */
+.lib-logo { display: block; color: var(--accent); }
+.lib-brand { display: flex; align-items: center; }
+.lib-logo--head { width: 20px; height: 20px; margin-right: 8px; flex: none; }
+.lib-logo--hero { width: 96px; height: 96px; }
+.lib-logo--mini { width: 44px; height: 44px; }
+/* .lib-logo--btn：正文页顶栏 #btn-lib 内尺寸，对齐 .icon-btn font-size(15px) → --topbar-h 无需重推（panel-align.test.js 守卫；同 .theme-icon 先例） */
+.lib-logo--btn { width: 15px; height: 15px; }
+
+.lib-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 24px;
+}
+.lib-empty .empty-icon { line-height: 0; margin-bottom: 10px; }
+.lib-empty h2 { font-size: 26px; font-weight: 600; letter-spacing: .5px; margin-bottom: 8px; }
+.empty-sub { color: var(--ink-soft); font-size: 14px; margin-bottom: 24px; }
+.empty-hint { color: var(--ink-soft); font-size: 12px; margin-top: 18px; opacity: .75; }
+
+.lib-grid {
+  flex: 1; overflow-y: auto; align-content: start;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 22px 18px; padding: 8px 26px 34px;
+}
+.lib-card { position: relative; cursor: pointer; outline: none; }
+.lib-cover {
+  width: 100%; aspect-ratio: 21 / 29;
+  background: var(--paper-2);
+  border: 1px solid var(--rule); border-radius: 3px; overflow: hidden;
+  box-shadow: var(--card-shadow);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .12s ease;
+}
+.lib-card:hover .lib-cover, .lib-card:focus .lib-cover { transform: translateY(-2px); }
+.lib-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-fallback { font-size: 44px; color: var(--accent); user-select: none; }
+.lib-title {
+  margin-top: 8px; font-size: 13.5px; line-height: 1.4; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lib-author { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-meta { font-size: 12px; color: var(--ink-soft); opacity: .85; margin-top: 2px; }
+.lib-remove {
+  position: absolute; top: 5px; right: 5px; z-index: 2;
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--rule); background: var(--paper);
+  color: var(--ink-soft); font-size: 11px; line-height: 1;
+  cursor: pointer; opacity: 0; transition: opacity .12s ease;
+}
+.lib-card:hover .lib-remove, .lib-card:focus .lib-remove { opacity: .9; }
+.lib-remove:hover { background: rgba(160, 40, 40, .15); color: #b03030; }
+
+/* ---------- Reader ---------- (screen styling shared with #library above) */
+
+/* top bar: a HIDDEN BY DEFAULT OVERLAY. A tap in the top 1/3 of the screen
+   reveals it (renderer.js showTopbar adds .visible); after 5s of no
+   interaction it hides again. It COVERS the main display area — absolute,
+   opaque paper — so revealing it never reflows the page (and can never turn
+   one: the top 1/3 tap action is "topbar", never prev/next).
+   z-index 30: above the page content, but BELOW the e-paper inset-frame layer
+   (#app::before, z 51) so the recessed-screen shadow still falls on it. */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 30;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .12s ease, visibility 0s linear .12s;
+}
+#topbar.visible {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .12s ease;
+}
+#book-title {
+  flex: 1; text-align: center; font-size: 13px; color: var(--ink-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .3px;
+}
+#page-indicator {
+  font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums;
+  min-width: 74px; text-align: right;
+}
+
+#progress { height: 3px; background: var(--rule); flex: none; }
+#progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .18s ease; }
+
+#page {
+  flex: 1; min-height: 0; position: relative;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 36px 0 46px;
+  scroll-behavior: smooth;
+}
+#page.paged { overflow-y: hidden; scroll-behavior: auto; }
+#page::-webkit-scrollbar { width: 11px; }
+#page::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 6px; border: 3px solid var(--paper); }
+#page::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Paged-mode display overlay ----------
+   The chapter is laid out as ONE continuous document (#page-content) — required:
+   the pagination engine must measure every line box to build the page table (line
+   rects only exist after layout). In paged mode #page-content is visibility:hidden
+   (layout retained, nothing painted) and #page-display — an absolute overlay filling
+   #page — holds clones of ONLY the current page's blocks: first line to last line,
+   nothing else. No masks, no overflow bands at the window edges. The overlay is a
+   block-formatting context (overflow:hidden), so its first block's margins behave
+   exactly like the source's; same .book-content class + same width => identical
+   line wrapping. */
+/* Pre-render twins (background pre-pagination of adjacent chapters): laid out
+   but never painted; geometry must match #page-content/#page-display exactly. */
+#pre-source, #pre-display {
+  position: absolute; inset: 0; overflow: hidden;
+  visibility: hidden; pointer-events: none;
+}
+#page-display { display: none; }
+#page.paged #page-display {
+  display: block; position: absolute; inset: 0;
+  overflow: hidden; background: var(--paper);
+}
+#page.paged #page-content { visibility: hidden; }
+#page-wrap {
+  flex: 1; min-height: 0; position: relative;
+  display: flex; flex-direction: column;
+}
+
+.book-content {
+  max-width: 40rem; margin: 0 auto; padding: 0 32px;
+  font-size: var(--content-base); line-height: 1.8; color: var(--ink);
+  font-weight: var(--content-weight);
+  text-shadow: var(--content-bold);   /* 楷体专属的轻仿粗阶梯（字重面板驱动 0..3.2px）；宋/黑 = none，走真字重 */
+  text-align: justify;
+}
+.book-content a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--accent); cursor: pointer; }
+.book-content a:empty { display: none; }
+.book-content p { margin: 0 0 .95em; }
+.book-content h1, .book-content h2, .book-content h3 { font-weight: 600; text-shadow: none; margin: 1.15em 0 .55em; line-height: 1.3; text-align: left; }
+/* 字重阶梯：宋/黑用思源的真实字重（--content-weight 400..900，--content-bold
+   保持 none）；只有楷体没有真实中间字重，靠 --content-bold 光晕阶梯（基线
+   none 声明在上面 :root[data-font="kai"]，面板从基线起每档 +0.8px）。
+   标题仍用 600 保持区分度（见上）。 */
+.book-content h1 { font-size: 1.6em; }
+.book-content h2 { font-size: 1.3em; }
+.book-content h3 { font-size: 1.1em; }
+.book-content ul, .book-content ol { margin: 0 0 1em 1.3em; }
+.book-content li { margin: .18em 0; }
+.book-content b, .book-content strong { font-weight: 700; }
+.book-content i, .book-content em { font-style: italic; }
+.book-content u, .book-content ins { text-decoration: underline; }
+.book-content blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 2px solid var(--rule); color: var(--ink-soft); }
+.book-content small { font-size: .82em; }
+
+/* MOBI <font size="n">: keep the big ones capped, keep the tiny ones readable */
+.book-content font[size="7"] { font-size: 1.34em; }
+.book-content font[size="6"] { font-size: 1.19em; }
+.book-content font[size="5"] { font-size: 1.07em; }
+.book-content font[size="4"] { font-size: .97em; }
+.book-content font[size="3"] { font-size: .86em; }
+.book-content font[size="2"] { font-size: .79em; }
+.book-content font[size="1"] { font-size: .76em; }
+
+/* superscript / subscript (exponents, footnote references) */
+.book-content sup { font-size: .68em; vertical-align: .5em; line-height: 1; }
+.book-content sub { font-size: .68em; vertical-align: -.35em; line-height: 1; }
+
+/* Inline glyph images: footnote markers (①②), formula symbols, punctuation.
+   These are tiny (height ≤ ~20px in the source) and must sit inside the text line. */
+.book-content img { max-width: 100%; height: auto; display: block; margin: .6em auto; }
+.book-content img.inline-glyph {
+  display: inline-block; width: auto; max-width: none;
+  /* height = 1em: the glyph image is exactly font-size tall, so it reads as a
+     real character of the same point size and scales perfectly with the Aa
+     font-size control (em is relative to the inherited font-size).
+     vertical-align: -0.2em drops the glyph onto the text baseline: the image's
+     own bottom edge sits on the baseline, but the glyph ink inside it rides a
+     hair high, so a slightly larger negative offset matches the surrounding
+     characters. em-based => scales with font-size. */
+  height: 1em; margin: 0; vertical-align: -0.2em;
+}
+.book-content img.inline-glyph.glyph-top { height: .68em; vertical-align: .42em; }
+
+/* Footnote marker: small clickable superscript number in the text */
+.fn-marker {
+  display: inline-block; cursor: pointer; user-select: none;
+  font-size: .6em; font-weight: 700; line-height: 1;
+  color: var(--accent);
+  vertical-align: .6em;
+  padding: .05em .32em; margin: 0 .08em;
+  border: 1px solid var(--rule); border-radius: 3px;
+  background: var(--paper-2);
+  /* no font-family of its own — the numbers inherit the reading font
+     (--font-body) so they read as part of the text in 宋/楷/黑 alike */
+}
+.fn-marker:hover { background: var(--sel); color: var(--ink); }
+.fn-marker.active { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+/* Footnote panel: the selected note, shown over the current page */
+#fn-panel {
+  /* absolute (not fixed): anchored to the DEVICE bottom (#app is its
+     containing block), not to the window viewport */
+  position: absolute; left: 50%; bottom: calc(var(--bezel) * 2 + 16px); transform: translateX(-50%);
+  /* 与正文栏同宽，且不超过设备内宽（--bezel 36px × 2，另留 10px × 2） */
+  width: min(36rem, calc(100% - 92px)); max-height: 56%;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 6px; box-shadow: var(--card-shadow);
+  z-index: 50; display: flex; flex-direction: column; overflow: hidden;
+}
+:root[data-theme="eink"] #fn-panel { box-shadow: 4px 6px 0 rgba(0,0,0,.06); }
+#fn-panel .fn-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 12px; border-bottom: 1px solid var(--rule); background: var(--paper-2);
+}
+#fn-panel .fn-num { font-size: 13px; font-weight: 600; color: var(--ink-soft); letter-spacing: .4px; }
+#fn-panel .fn-body {
+  padding: 12px 18px 16px; overflow-y: auto;
+  font-size: calc(var(--content-base) * .82); line-height: 1.7; text-align: justify;
+  max-width: none; margin: 0;
+}
+
+/* Paged-mode line-height snap: the pagination engine (renderer.js applyLineSnap)
+   sets --body-lh on :root to an exact px value so a whole number of body lines
+   fills the viewport — page bottoms land on line boundaries instead of slicing
+   the last line. Scroll mode keeps the natural 1.8 line-height. */
+#page.paged .book-content { line-height: var(--body-lh, 1.8); }
+
+/* Paged-mode strict line lattice: EVERY line box is exactly --body-lh px, so
+   the line-start lattice is perfectly regular — page bottoms always land on a
+   line boundary (no sliced / duplicated last line). Superscript-ish inlines
+   switch from vertical-align (which stretches the line box off the lattice) to
+   position:relative (visual offset only, zero layout effect). */
+#page.paged .book-content * { line-height: var(--body-lh, 1.8); }
+#page.paged .book-content sup, #page.paged .book-content sub,
+#page.paged .book-content .fn-marker, #page.paged .book-content img.inline-glyph.glyph-top {
+  vertical-align: baseline; position: relative;
+}
+/* LATTICE NEUTRALITY: a line box's height is max-over-inlines of
+   LH/2 ± (ascent−descent)/2. The `* { line-height: lh }` rule above gives every
+   small-font inline (sup/sub/small/font[size]) a HUGE half-leading,
+   so its below-baseline extent (16 − (a−d)/2) EXCEEDS the parent strut's
+   (16 − (A−D)/2) and stretches every line it sits on by ~2px — cumulative
+   phase diffusion => sliced last lines. line-height:0 collapses their leading
+   box to ~0 ((a−d)/2 ≈ 3px, inside the strut): glyphs still render at the
+   baseline (line-height never moves glyphs), the lattice stays exactly lh.
+   (.fn-marker keeps line-height:1 instead — see its own rule below. font
+   keeps line-height:0 but is baseline-ALIGNED instead of top-aligned — see
+   its own rule below.) */
+#page.paged .book-content sup, #page.paged .book-content sub,
+#page.paged .book-content small, #page.paged .book-content font { line-height: 0; }
+#page.paged .book-content sup { top: -0.5em; }
+#page.paged .book-content sub { top: 0.35em; }
+/* fn-marker keeps line-height:1 (the `sup/sub/small/font { line-height:0 }`
+   rule above must NOT include it): the badge box then wraps the digits, so
+   the frame (padding/border/background) reads as a proper badge like in
+   scroll mode — line-height:0 was lattice-safe too, but it shrank the frame
+   to a ~3px sliver that crossed the digits mid-glyph and left them sticking
+   out of the box (the reported "bottom-aligned" look). Lattice check with
+   line-height:1: the badge's below-baseline contribution is
+   (lh−h)/2 + descent ≈ 0.6px, INSIDE the parent strut's (~8px), and
+   position:relative never touches line-box geometry => the line stays
+   exactly --body-lh.
+   Superscript lift = .6em of the badge's OWN font = .36em of the TEXT —
+   the SAME lift scroll mode gives via vertical-align:.6em, so paged and
+   scroll read identically. (em in vertical-align/top is the element's OWN
+   font-size, not the parent's.) The badge stays baseline-anchored: this
+   (1,3,0) rule beats the `*` (1,2,0) lattice rule, so vertical-align is
+   `baseline`, not `top` — the lift is defined relative to the text baseline. */
+#page.paged .book-content .fn-marker { top: -0.6em; line-height: 1; }
+#page.paged .book-content img.inline-glyph.glyph-top { top: -0.42em; }
+
+/* fn-marker is a plain INLINE box (not inline-block): with line-height:1 its
+   box hugs the text and its baseline contribution (above ~1em, below ~descent)
+   stays INSIDE the parent strut's in both directions, so it can never stretch
+   the line lattice — and padding/border on inline boxes still paint (they just
+   don't affect line-box height). */
+#page.paged .book-content .fn-marker { display: inline; height: auto; }
+
+/* LATTICE INVARIANT: every inline box in the content is exactly --body-lh tall
+   (the `* { line-height }` rule above), so NO alignment mode can stretch the
+   line box beyond --body-lh — EXCEPT baseline, where boxes with different font
+   metrics (bold CJK vs regular, sup vs body) get different baseline offsets
+   o = (L + a - d)/2 and the union becomes L + |o1 - o2| (the +4/+2px stretch).
+   vertical-align:top aligns box TOPS to the line-box top: equal-height boxes
+   then coincide exactly => line box == --body-lh, always. The superscript visual
+   offset is preserved independently by position:relative (rules above), which
+   shifts paint without touching line-box geometry. Specificity: this selector
+   (1 id + 1 class + 1 type per compound) ties the sup/sub/fn-marker rules at
+   lines 320-323 but wins by source order (it comes later in the file). */
+#page.paged .book-content * { vertical-align: top; }
+/* <font> is the lattice's ONE alignment exception. Books wrap colored or
+   sized text in <font color="...">/<font size="..."> (the blue paragraphs of a
+   certain chapter of an old test book). The `* { vertical-align: top }` rule above pins a line-height:0
+   font box (height 0, baseline (a+d)/2 = 0.72em below its top) to the
+   line-box top — for BODY-SIZE text that lands the text baseline ~11px ABOVE
+   the true line baseline, so the whole colored paragraph renders lifted and
+   the .fn-marker (anchored on the true line baseline) reads as bottom-aligned
+   against the lifted text. Baseline-aligning the font box puts its text
+   baseline exactly ON the line baseline (identical to plain text; markers
+   inside the font included). The lattice stays EXACTLY --body-lh: the font
+   box KEEPS line-height:0 (height 0), so its extent is (a+d)/2 above the
+   baseline and 0 below — inside the strut's extent in both directions, it
+   can never stretch a line (and any font size stays lattice-safe).
+   Specificity (1,2,1) beats the `*` (1,2,0) rule. */
+#page.paged .book-content font { vertical-align: baseline; }
+/* Inline glyph images sit on the TEXT BASELINE in paged mode (the `* {
+   vertical-align: top }` lattice rule above would otherwise pin their tops to
+   the line-box top). Same -0.1em baseline nudge as the base rule above.
+   Specificity (1 id + 1 class + 1 type) beats the `*` rule; glyph-top keeps
+   its baseline+relative offset from the more specific rule above. */
+#page.paged .book-content img.inline-glyph { vertical-align: -0.2em; }
+
+/* page-turn animation.
+   NOTE: no opacity in the keyframes — in hidden/background windows the animation
+   timeline can stay frozen at the "from" frame, which would leave content
+   permanently invisible (opacity:0). A frozen transform is harmless. */
+@keyframes pageIn { from { transform: translateY(4px); } to { transform: none; } }
+.book-content.page-in { animation: pageIn .18s ease-out; }
+
+/* ---------- TOC drawer ---------- */
+#toc-drawer {
+  position: absolute; top: var(--bezel); left: var(--bezel); bottom: calc(var(--bezel) * 2);
+  width: 330px; max-width: 86vw;
+  background: var(--paper); border-right: 1px solid var(--rule);
+  border-radius: 6px 0 0 6px;
+  box-shadow: 6px 0 24px -14px rgba(0,0,0,.35);
+  z-index: 40; display: flex; flex-direction: column;
+}
+:root[data-theme="eink"] #toc-drawer { box-shadow: none; }
+.toc-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--rule); }
+.toc-title { font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+.toc-list { overflow-y: auto; padding: 6px 0; flex: 1; }
+.toc-item {
+  display: block; width: 100%; text-align: left;
+  background: transparent; border: none; font-family: inherit; font-size: 14px;
+  color: var(--ink); padding: 10px 18px; cursor: pointer; line-height: 1.45;
+  border-bottom: 1px solid rgba(128,128,128,.07);
+}
+.toc-item:hover { background: rgba(128,128,128,.1); }
+.toc-item .toc-pos { color: var(--ink-soft); font-size: 11.5px; margin-left: 6px; }
+.toc-empty { color: var(--ink-soft); font-size: 13px; padding: 18px; }
+
+/* ---------- Loading badge (re-pagination feedback) ---------- */
+/* Pill centered in the reading area (#page is position:relative), shown while
+   a re-pagination is pending or computing (image settling, resize, font).
+   Paged mode renders no page content while the badge is up, so the spinner is
+   the only thing visible. z-index sits below the toast (60) so a simultaneous
+   toast still wins. */
+#loading-badge {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 55;
+  display: flex; align-items: center; gap: 7px;
+  background: var(--chrome-hi); color: var(--ink-soft);
+  border: 1px solid var(--rule); border-radius: 999px;
+  padding: 5px 14px; font-size: 12px; line-height: 1;
+  box-shadow: var(--card-shadow);
+  pointer-events: none; user-select: none;
+}
+#loading-badge.hidden { display: none; }
+.lb-spin {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--rule); border-top-color: var(--accent);
+  animation: lb-rotate .8s linear infinite;
+}
+@keyframes lb-rotate { to { transform: rotate(360deg); } }
+
+/* ---------- Toast ---------- */
+#toast {
+  /* absolute (not fixed): it is a child of #app, so it now anchors to the
+     DEVICE bottom (previously the device WAS the window, so fixed == app) */
+  position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%);
+  background: #2a2820; color: #f4f0e6; padding: 10px 22px; border-radius: 4px;
+  font-size: 13px; z-index: 60; box-shadow: 0 8px 22px -10px rgba(0,0,0,.55);
+  max-width: 72vw; text-align: center; line-height: 1.5;
+}
+:root[data-theme="night"] #toast { background: #e8e4d8; color: #26241d; }
+
+/* ---------- front light (Kindle PaperWhite backlight simulation) ---------- */
+/* a translucent veil over the SCREEN area: white-ish tint = brighter front
+   light, dark tint = dimmer light. Active only in eink / night themes. */
+#light-veil {
+  position: absolute; inset: var(--bezel); bottom: calc(var(--bezel) * 2);
+  border-radius: 6px;
+  pointer-events: none; z-index: 55;
+  background: #050505;          /* dimmer front light => darker veil */
+  opacity: 0;
+}
+/* front light is available in ALL themes (a real PaperWhite has front light in
+   every mode). The panel is the SAME full-width e-paper strip as the size panel:
+   same chrome, same z (49) — so the frame / vignette / front-light veil reach it
+   exactly as they reach the body text, and it never reads as a floating card. */
+#light-panel {
+  position: absolute; top: calc(var(--bezel) + var(--topbar-h)); left: var(--bezel); right: var(--bezel); z-index: 49;
+  padding: 12px 16px;
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.013) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.009) 0 1px, transparent 1px 3px);
+  border-bottom: 1px solid var(--rule);
+}
+/* TOP GAP follows the view (renderer.js syncInLibraryClass toggles #app.in-library):
+   in the READER top = var(--bezel) + var(--topbar-h) — bezel to screen top plus
+   the toolbar's declared box height, so the panel sits exactly at the toolbar's
+   bottom edge; either variable changes and this follows automatically. On the
+   SHELF it must clear the in-flow shelf header: #lib-header is 16+19+10 ≈ 49px
+   below the SCREEN top (+1px gap), so the clearance constant is 50 there. Both
+   values are relative to #app (the panel's containing block). */
+#app.in-library #light-panel { top: calc(var(--bezel) + 50px); }
+/* SHELF WITH BOOKS (renderer.js toggles #app.lib-populated): the search row now
+   sits below #lib-header — input ≈ font 13px × ~1.2 line-height + padding 7+7
+   + border 1+1 ≈ 32px, plus the row's bottom padding of 12px and a few px of
+   slack → rendered height ≈ 48px; clearance constant grows from 50 to 98. The
+   base rule above stays intact for the EMPTY state, where no search row renders
+   and the gap remains bezel + 50px. tests/panel-align.test.js pins this linkage. */
+#app.in-library.lib-populated #light-panel { top: calc(var(--bezel) + 98px); }
+.lp-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 12px; color: var(--ink-soft); letter-spacing: .4px; margin-bottom: 10px;
+}
+.lp-head b { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- base font size panel (Aa) — a strip of the e-paper itself ----------
+   Spans exactly the SCREEN width (inset by the bezel, like #light-veil), on the
+   paper background with the SAME e-ink texture as #library/#reader: it should
+   read as part of the display. Consequences pinned by tests/size.test.js:
+   - theme-aware: var(--paper) / --ink / --rule follow the color theme;
+    - screen-wash aware: it sits BELOW all screen washes — the e-paper’s inset
+      frame (#app::before, z 51), the paper theme’s e-ink vignette
+      (#app::after, z 50) and the front-light veil (#light-veil, z 55); all are
+      pointer-events:none, so the frame shadow, the backlight and the
+      top-of-screen wash reach the panel exactly as they reach the body text,
+      without ever blocking the slider or the − / + buttons.
+   - NO frame of its own: the panel carries no box-shadow at all — it is shown
+     ON the e-paper, so the e-paper's own frame (the #app::before overlay, z 51,
+     above this panel's z 49) falls on it: the SAME inset shadow as the rest of
+     the paper. */
+#size-panel {
+  position: absolute; top: calc(var(--bezel) + var(--topbar-h)); left: var(--bezel); right: var(--bezel); z-index: 49;
+  padding: 12px 16px;
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.013) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.009) 0 1px, transparent 1px 3px);
+  border-bottom: 1px solid var(--rule);
+}
+.size-row { display: flex; align-items: center; gap: 12px; }
+#size-panel .w-head { margin-top: 12px; }   /* gap between the size row and the weight row */
+
+/* ---------- settings panel ("按下 Esc 时") — same e-paper strip as light/size ----------
+    Identical chrome to #light-panel/#size-panel (same top calc, z 49, paper texture):
+    it reads as part of the display, never a floating card. NO in-library override:
+    on view switches renderer.js hides it explicitly instead of repositioning it. */
+#settings-panel {
+  position: absolute; top: calc(var(--bezel) + var(--topbar-h)); left: var(--bezel); right: var(--bezel); z-index: 49;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;   /* tasks_4#3: title + three options on one row */
+  padding: 12px 16px;
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.013) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.009) 0 1px, transparent 1px 3px);
+  border-bottom: 1px solid var(--rule);
+}
+.set-row {
+  display: flex; align-items: center; gap: 8px; padding: 4px 0;
+  color: var(--ink); font-size: 13px; cursor: pointer;
+}
+/* tasks_4#3: native radio accent follows the body ink — no default blue */
+#settings-panel input[type="radio"] { accent-color: var(--ink) }
+/* − / + : no resting button frame at all — just the glyph, flex-centered so it
+   sits dead-center on the slider's midline (font-metric centering drifted). */
+.size-step {
+  font-family: inherit; font-size: 18px; line-height: 1;
+  width: 34px; height: 34px; flex: none; padding: 0;
+  background: transparent; border: none; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.size-step:hover { background: rgba(128,128,128,.12); }
+.size-step:active { background: rgba(128,128,128,.2); }
+/* All three sliders (字号 / 字重 / 背光灯) share ONE rule: same style + width
+   (full-width flex fill) + black (ink) accent, so the bars can't drift apart. */
+#size-slider, #weight-slider, #light-slider { flex: 1; width: auto; accent-color: var(--ink); cursor: pointer; }
+
+/* ---------- noodle easter egg ("Kindle 盖泡面") — SUBTASKS D1/D3 ----------
+   The "flight" is pure CSS: while html.noodle-anim is present, #app's box
+   properties transition (0.65s = NOODLE_ANIM_MS in renderer.js) with a slight
+   overshoot; the class is REMOVED at finalize so everyday drag/resize stays
+   instant — this transition must never leak outside the .noodle-anim scope. */
+.noodle-anim #app {
+  transition: left .65s cubic-bezier(.3,1.05,.45,1),
+              top .65s cubic-bezier(.3,1.05,.45,1),
+              width .65s cubic-bezier(.3,1.05,.45,1),
+              height .65s cubic-bezier(.3,1.05,.45,1);
+}
+
+/* Landing squash: the instant finalize drops .noodle-anim (device settles into
+   the corner) #app compresses vertically and rebounds — a ~120ms keyframe.
+   Pure-CSS trigger: this selector matches ONLY while html.noodle holds AND
+   .noodle-anim is gone, i.e. exactly from landing onward; everyday drag/resize
+   (no html.noodle at all) never sees it, so the flight transition above stays
+   the only #app timing in noodle mode and nothing leaks to normal use. */
+@keyframes noodle-squash { 0% { transform: scaleY(.97); } 100% { transform: scaleY(1); } }
+html.noodle:not(.noodle-anim) #app {
+  animation: noodle-squash 120ms ease-out;
+  transform-origin: 50% 100%;   /* grounded at the bottom edge — it lands, not floats */
+}
+
+/* tasks_3#4: cornered 稳态设备边框等比例缩小 —— 相对 820×1000 的 ~⅓ 缩放（角落盒 260×340，D-A）。
+   局部覆写 --bezel：子树内全部消费者（#app padding、::before/::after inset、#light-veil…）同步缩小；
+   :root 保持 36px。厚度在落地瞬间切换，被上方 squash keyframe 吞没。 */
+html.noodle:not(.noodle-anim) #app { --bezel: 12px; border-radius: 6px; }
+html.noodle:not(.noodle-anim) #library,
+html.noodle:not(.noodle-anim) #reader,
+html.noodle:not(.noodle-anim) #app::before,
+html.noodle:not(.noodle-anim) #app::after { border-radius: 2px; }
+
+/* tasks_3#4: noodle-mode e-paper screen (timer UI). Geometry is identical to the
+   e-paper box (::before/::after use the same inset/bottom) so it fills the screen;
+   hidden by default, shown while html.noodle holds — entered on flight start. */
+#noodle-screen {
+  position: absolute; inset: var(--bezel); bottom: calc(var(--bezel) * 2);   /* 与电子纸屏盒精确同源（::before/::after 同款） */
+  z-index: 40;   /* 高于内容/topbar(30)，低于 vignette(50)/inset frame(51)/veil(55)：凹陷阴影与背光仍罩住它 */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background-color: var(--paper);
+  border-radius: 6px;   /* 与屏面一致；S1 cornered 规则将其同步缩到 2px */
+  opacity: 0; visibility: hidden; pointer-events: none;
+}
+html.noodle #noodle-screen { opacity: 1; visibility: visible; }   /* 进入即显（D-D）：计时从进入起算，飞行期同步可见 */
+#noodle-screen .ns-cap { font-family: var(--font-ui); font-size: 13px; letter-spacing: .5px; color: var(--ink-soft); }
+#ns-time {
+  font-family: var(--font-ui); font-size: 34px; line-height: 1; letter-spacing: 2px;
+  color: var(--ink); font-variant-numeric: tabular-nums;   /* 等宽数字，跳动不抖 */
+}
+
+/* The scene (#noodle-scene, inline SVG in index.html) is a sibling of #app in
+   canvas coordinates; its position tracks --dev-* so it follows the device into
+   the corner and peeks out from its bottom-right edge. Hidden by default — the
+   renderer unhides it when the flight lands (cornered). */
+#noodle-scene { position: fixed; pointer-events: none; z-index: 58; }
+html.noodle #noodle-scene {
+  left: calc(var(--dev-x) + var(--dev-w) - 64px);
+  top: calc(var(--dev-y) + var(--dev-h) - 96px);
+  width: 190px; height: 150px;
+}
+#noodle-scene svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* steam: three wisps, opacity + translateY loop (~2.4s), staggered phases —
+   delays are exact thirds of the period (−⅓·2.4 = −0.8s, −⅔·2.4 = −1.6s), so
+   at any instant one wisp is born, one mid-rise and one fading: a continuous
+   stream rather than three pulses in unison. */
+#noodle-scene .steam { fill: none; stroke: rgba(255,255,255,.6); stroke-width: 3; stroke-linecap: round; opacity: 0; }
+html.noodle #noodle-scene .steam { animation: noodle-steam 2.4s ease-in-out infinite; }
+html.noodle #noodle-scene .steam.s2 { animation-delay: -.8s; }
+html.noodle #noodle-scene .steam.s3 { animation-delay: -1.6s; }
+@keyframes noodle-steam {
+  0%   { opacity: 0;    transform: translateY(8px); }
+  30%  { opacity: .75; }            /* full strength just above the rim … */
+  60%  { opacity: .45; }            /* … lingers mid-rise, then thins out — */
+  100% { opacity: 0;    transform: translateY(-26px); }   /* gone before it drifts far */
+}
+/* bowl + noodles line art (ceramic bowl, noodle strands over the rim).
+   Depth comes from layers: ground shadow → body gradient (+shine/shade) →
+   foot → rim (+inner lip shadow) → noodle strands back-to-front. */
+#noodle-scene .steam.s1, #noodle-scene .steam.s3 { stroke-width: 2.5; }
+#noodle-scene .bowl-ground { fill: rgba(38,32,20,.16); }
+#noodle-scene .noodle-line { fill: none; stroke: #e6c46b; stroke-width: 3.5; stroke-linecap: round; }
+/* noodle strand depth: far (behind the rim line) reads darker/thinner, near
+   (draped over the front lip) brighter — three levels of line weight */
+#noodle-scene .noodle-far  { stroke: #cfa94f; stroke-width: 3; opacity: .9; }
+#noodle-scene .noodle-near { stroke: #eed07e; }
+#noodle-scene .bowl-rim  { fill: #f1ecdf; stroke: #b7b0a0; stroke-width: 2; }
+/* ceramic body: vertical gradient (index.html <defs>, inline — zero external) */
+#noodle-scene .bowl-body { fill: url(#nb-bowl-grad); stroke: #b7b0a0; stroke-width: 2; }
+/* rim lip detail: inner shadow under the front edge + a specular streak and a
+   soft core shade on the body's flanks */
+#noodle-scene .rim-inner  { fill: none; stroke: rgba(94,84,62,.30); stroke-width: 2.5; stroke-linecap: round; }
+#noodle-scene .bowl-shine { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 3;   stroke-linecap: round; }
+#noodle-scene .bowl-shade { fill: none; stroke: rgba(94,84,62,.20); stroke-width: 3.5; stroke-linecap: round; }
+#noodle-scene .bowl-base { fill: none; stroke: #b7b0a0; stroke-width: 3; stroke-linecap: round; }
+
+/* Corner-device right-click menu (D2②): restore display / quit program.
+   Same system-popup look as #lib-menu, fixed-positioned in canvas coords
+   (it is a sibling of #app, so no containing-block translation needed). */
+#noodle-menu {
+  position: fixed; z-index: 70;
+  min-width: 170px; padding: 5px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  box-shadow: var(--card-shadow);
+}

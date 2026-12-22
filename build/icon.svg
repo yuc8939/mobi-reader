@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- background: warm paper cream, rounded square -->
+  <rect x="0" y="0" width="256" height="256" rx="57" fill="#F4EFE5"/>
+  <!-- e-reader device body -->
+  <rect x="58" y="34" width="140" height="188" rx="20" fill="#2A2823"/>
+  <!-- screen (paper) -->
+  <rect x="74" y="50" width="108" height="156" rx="8" fill="#F4EFE5"/>
+  <!-- text lines -->
+  <g fill="#2A2823">
+    <rect x="88" y="80" width="80" height="10" rx="5"/>
+    <rect x="88" y="102" width="72" height="10" rx="5"/>
+    <rect x="88" y="124" width="80" height="10" rx="5"/>
+    <rect x="88" y="146" width="64" height="10" rx="5"/>
+    <rect x="88" y="168" width="44" height="10" rx="5"/>
+  </g>
+  <!-- bookmark ribbon -->
+  <path d="M150 50 H166 V132 L158 120 L150 132 Z" fill="#2A2823"/>
+</svg>

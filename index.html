@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: mobi-res:; font-src 'self' data: mobi-res:">
+  <title>PaperWhite Reader</title>
+  <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ZEN background canvas: an opaque near-black surface that, on F11 entry,
+       EXPANDS from the device's rect to cover the whole window (and contracts
+       back on exit). It sits BEHIND #app and is driven by a pure CSS transition
+       — PLAN TWO: the window itself NEVER moves or resizes (it is created once
+       at full-display size), so the mode switch happens entirely inside this
+       one render process, in one GPU commit. No flicker is possible. -->
+  <div id="zen-bg"></div>
+  <div id="app">
+    <!-- Library (shelf) -->
+    <section id="library">
+      <header id="lib-header">
+        <div class="lib-brand">
+          <!-- 「我的图书馆」书架 mark（~20px）：线性 SVG，描边一律 currentColor → 随主题 var(--accent) 变色 -->
+          <svg class="lib-logo lib-logo--head" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 39 V10 H15 V39"/>
+            <path d="M17 39 V14 H23 V39" opacity=".5"/>
+            <path d="M25 39 V8 H31 V39"/>
+            <path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/>
+            <path d="M5 41 H45"/>
+          </svg>
+          <h1>我的图书馆</h1>
+        </div>
+        <!-- 首页只有 主题 / 背光灯 / 打开书籍：字体、字号、字重 是正文页（顶栏）的控件，
+             书架上不再重复出现（用户要求）。 -->
+        <div class="lib-actions">
+          <button id="btn-theme-lib" class="icon-btn" title="切换主题"></button>
+          <button id="btn-light-lib" class="icon-btn" title="背光灯">✦</button>
+          <button id="btn-open-lib" class="kindle-btn small">＋ 打开书籍</button>
+          <button id="btn-open-dir" class="kindle-btn small">打开目录</button>
+        </div>
+      </header>
+
+      <!-- 搜索行（SUBTASKS S2①）：#lib-header 正下方独立一行，仅书架有书时显示
+           （renderer.js renderLibrary 三态切换）；按书名 OR 作者实时过滤，不区分大小写。 -->
+      <div id="lib-search" class="lib-search hidden"><input type="search" id="lib-search-input" placeholder="按书名 / 作者搜索…"></div>
+
+      <div id="lib-empty" class="lib-empty">
+        <div class="empty-icon">
+          <!-- 书架 mark（~96px）：与头部同款线性 SVG，stroke=currentColor -->
+          <svg class="lib-logo lib-logo--hero" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 39 V10 H15 V39"/>
+            <path d="M17 39 V14 H23 V39" opacity=".5"/>
+            <path d="M25 39 V8 H31 V39"/>
+            <path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/>
+            <path d="M5 41 H45"/>
+          </svg>
+        </div>
+        <h2>PaperWhite Reader</h2>
+        <p class="empty-sub">Kindle 质感 · MOBI 电子书阅读器</p>
+        <button id="btn-open-empty" class="kindle-btn">打开书籍</button>
+        <p class="empty-hint">支持 .mobi / .azw / .azw3 / .prc · 打开过的书会出现在书架上</p>
+      </div>
+
+      <!-- 无匹配态（SUBTASKS S2④）：有书但全部被搜索滤掉。与 #lib-empty（无书 hero，含打开书籍/目录导入引导）严格区分；文案由 renderer.js 用 textContent 写入防注入。 -->
+      <div id="lib-no-match" class="lib-nomatch hidden">
+        <p id="lib-nomatch-text"></p>
+        <button id="btn-clear-search" class="kindle-btn small">清除搜索</button>
+      </div>
+
+      <div id="lib-grid" class="lib-grid hidden"></div>
+    </section>
+
+    <!-- Reader -->
+    <section id="reader" class="hidden">
+      <header id="topbar">
+        <button id="btn-menu" class="icon-btn" title="目录 (T)">☰</button>
+        <div id="book-title" title=""></div>
+        <div id="page-indicator">–</div>
+        <button id="btn-mode" class="icon-btn" title="分页 / 连续滚动"></button>
+        <button id="btn-font" class="icon-btn" title="切换字体（宋 / 楷 / 黑）">宋</button>
+        <button id="btn-size" class="icon-btn" title="调整字号">Aa</button>
+        <button id="btn-theme" class="icon-btn" title="切换主题"></button>
+        <button id="btn-light" class="icon-btn" title="背光灯">✦</button>
+        <button id="btn-settings" class="icon-btn" title="设置">⚙</button>
+        <button id="btn-lib" class="icon-btn" title="我的图书馆"><svg class="lib-logo lib-logo--btn" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 39 V10 H15 V39"/><path d="M17 39 V14 H23 V39" opacity=".5"/><path d="M25 39 V8 H31 V39"/><path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/><path d="M5 41 H45"/></svg></button>
+      </header>
+
+      <div id="progress"><div id="progress-fill"></div></div>
+
+      <!-- #page-content is the MEASUREMENT SOURCE: the chapter is laid out as one
+           continuous document because the pagination engine must measure every line
+           box to build the page table (line rects only exist after layout). In paged
+           mode it is visibility:hidden (layout retained, nothing painted).
+           #page-display is the DISPLAY OVERLAY: it contains clones of only the current
+           page's blocks, so the visible area holds exactly that page's lines — first
+           line to last line, nothing else. No masks, no overflow bands. -->
+      <div id="page-wrap">
+        <main id="page">
+          <div id="page-content" class="book-content"></div>
+          <div id="page-display" class="book-content"></div>
+          <!-- Pre-render twins: offscreen source (#pre-source) + measurement
+               overlay (#pre-display) used to pre-paginate the adjacent chapters
+               in the background. Same .book-content class and same width as the
+               live pair (both are inset:0 inside #page), so line wrapping is
+               identical. Laid out (visibility:hidden, never painted) so image
+               footprints stay measurable; pointer-events:none so they never
+               intercept. Must stay inside #page: the paged-mode lattice CSS is
+               scoped to #page.paged .book-content. -->
+          <div id="pre-source" class="book-content"></div>
+          <div id="pre-display" class="book-content"></div>
+          <!-- Loading badge: shown while a re-pagination is pending or computing
+               (image settling, window-resize, font-change). Centered in the page:
+               paged mode shows NO content until the pass completes. -->
+          <div id="loading-badge" class="hidden"><span class="lb-spin"></span>重新分页中…</div>
+        </main>
+      </div>
+
+      <!-- Footnote panel: the selected note, shown on the current page -->
+      <div id="fn-panel" class="hidden">
+        <div class="fn-head">
+          <span id="fn-num" class="fn-num"></span>
+          <button id="fn-close" class="icon-btn" title="关闭注释">✕</button>
+        </div>
+        <div id="fn-body" class="fn-body book-content"></div>
+      </div>
+
+      <!-- Page turning is a screen tap: bottom 2/3 of the e-paper, left half =
+           previous page, right half = next page (renderer.js screenTap).
+           Tapping the top 1/3 reveals the top bar (an overlay, hidden by
+           default, auto-hides after 5s). The old bottom navbar (prev/next page
+           + 上一章/下一章) is gone. -->
+    </section>
+
+    <!-- Shelf-card right-click menu (renderer.js): 另存为… copies the original
+         file to a chosen location; 打开所在目录 opens the system file browser
+         at the original file. -->
+    <div id="lib-menu" class="hidden" role="menu">
+      <button id="lib-menu-save" type="button" class="lib-menu-item" role="menuitem">另存为…</button>
+      <button id="lib-menu-reveal" type="button" class="lib-menu-item" role="menuitem">打开所在目录</button>
+    </div>
+
+    <!-- Front light: veil tints the screen; panel holds the brightness slider -->
+    <div id="light-veil"></div>
+    <div id="light-panel" class="hidden">
+      <div class="lp-head"><span>背光灯</span><b id="light-pct">80%</b></div>
+      <!-- 21 discrete steps: 0% … 100% in 5% increments (renderer.js lightStepBy).
+            − / + buttons step one level; the bar spans the full width between them. -->
+      <div class="size-row">
+        <button id="light-minus" type="button" class="size-step" title="背光灯 −5%" aria-label="背光灯减一档">−</button>
+        <input id="light-slider" type="range" min="0" max="100" step="5" value="80">
+        <button id="light-plus" type="button" class="size-step" title="背光灯 +5%" aria-label="背光灯加一档">+</button>
+      </div>
+    </div>
+    <div id="size-panel" class="hidden">
+      <div class="lp-head"><span>字号</span><b id="size-pct">5</b></div>
+      <!-- 14 discrete steps: 1=50%, 5=100%, 14=200% (renderer.js sizePctForLevel).
+           − / + buttons step one level; the bar spans the full width between them. -->
+      <div class="size-row">
+        <button id="size-minus" type="button" class="size-step" title="字号 −1 档" aria-label="字号减一档">−</button>
+        <input id="size-slider" type="range" min="1" max="14" step="1" value="5">
+        <button id="size-plus" type="button" class="size-step" title="字号 +1 档" aria-label="字号加一档">+</button>
+      </div>
+      <!-- 5 discrete weight steps: 1=100% (400) … 5=200% (800), +25%/step
+           (renderer.js weightForLevel). Same step/label semantics as the size row. -->
+      <div class="lp-head w-head"><span>字重</span><b id="weight-pct">1</b></div>
+      <div class="size-row">
+        <button id="weight-minus" type="button" class="size-step" title="字重 −1 档" aria-label="字重减一档">−</button>
+        <input id="weight-slider" type="range" min="1" max="5" step="1" value="1">
+        <button id="weight-plus" type="button" class="size-step" title="字重 +1 档" aria-label="字重加一档">+</button>
+      </div>
+    </div>
+
+    <!-- Settings (tasks_3#5): "按下 Esc 时" radio group — choice persists to localStorage pw-esc-action -->
+    <div id="settings-panel" class="hidden">
+      <div class="lp-head"><span>选择ESC键的功能</span></div>
+      <label class="set-row"><input type="radio" name="esc-action" value="quit">退出程序</label>
+      <label class="set-row"><input type="radio" name="esc-action" value="tray">最小化到托盘</label>
+      <label class="set-row"><input type="radio" name="esc-action" value="noodle">盖泡面</label>
+    </div>
+
+    <!-- TOC drawer -->
+    <aside id="toc-drawer" class="hidden">
+      <div class="toc-header">
+        <span class="toc-title">目录</span>
+        <button id="btn-close-toc" class="icon-btn">✕</button>
+      </div>
+      <div id="toc-list" class="toc-list"></div>
+    </aside>
+
+    <div id="toast" class="hidden"></div>
+
+    <!-- 右下角拖拽手柄：拖动调整阅读区域大小（renderer.js startDeviceResize）。
+         边框本身是移动手柄：按住外圈边框拖动可移动整个阅读区域。 -->
+    <div id="corner-resize" title="拖动调整阅读区域大小"></div>
+
+    <!-- tasks_3#4: 泡面专有电子纸界面（计时器）。与 #library/#reader 平级、在 #app 子树内 →
+         继承 cornered --bezel 覆写并天然限定在屏盒。pointer-events:none：不挡边框拖拽/角落缩放。 -->
+    <div id="noodle-screen">
+      <div class="ns-cap">🍜 泡面时间</div>
+      <div id="ns-time">0:00</div>
+    </div>
+  </div>
+
+  <!-- Noodle easter egg ("Kindle 盖泡面", SUBTASKS D3): an inline-SVG ceramic bowl with
+       noodle line-art and three CSS-animated steam wisps, peeking from the corner device's
+       bottom-right edge. Hidden by default (zero cost until it lands); zero external
+       resources (CSP-safe). A sibling of #app so it lives in canvas coordinates — its
+       position tracks --dev-* (style.css) and follows the device into the corner. -->
+  <div id="noodle-scene" class="hidden">
+    <svg viewBox="0 0 200 150" aria-hidden="true">
+      <!-- inline ceramic gradient (fragment reference only — zero external resources) -->
+      <defs>
+        <linearGradient id="nb-bowl-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f8f4ea"/>
+          <stop offset=".55" stop-color="#e9e3d5"/>
+          <stop offset="1" stop-color="#d6cdba"/>
+        </linearGradient>
+      </defs>
+      <!-- ground shadow: the bowl sits on the desk, not floating -->
+      <ellipse class="bowl-ground" cx="100" cy="143" rx="36" ry="4.5"/>
+      <!-- steam: three wisp paths, opacity+translateY keyframes in style.css (~2.4s loop) -->
+      <path class="steam s1" d="M80 58 C76 48 84 42 80 32 C76 22 82 16 81 8"/>
+      <path class="steam s2" d="M100 54 C96 44 104 38 100 28 C96 18 102 12 101 4"/>
+      <path class="steam s3" d="M120 58 C116 48 124 42 120 32 C116 22 122 16 121 8"/>
+      <!-- bowl: gradient body + flank shade/shine, foot, rim with inner lip shadow -->
+      <path class="bowl-body" d="M48 84 C50 116 72 132 100 132 C128 132 150 116 152 84"/>
+      <path class="bowl-shade" d="M140 96 C137 112 128 121 118 125"/>
+      <path class="bowl-shine" d="M67 94 C70 112 80 122 92 127"/>
+      <path class="bowl-base" d="M84 132 L80 140 L120 140 L116 132"/>
+      <ellipse class="bowl-rim" cx="100" cy="84" rx="52" ry="12"/>
+      <path class="rim-inner" d="M54 87 C66 94 134 94 146 87"/>
+      <!-- noodles: wavy strands peeking over the rim, back (far) to front (near) -->
+      <path class="noodle-line noodle-far" d="M64 78 C76 70 88 84 100 76 C112 68 124 82 136 74"/>
+      <path class="noodle-line" d="M56 74 C66 64 78 80 90 72 C102 64 114 80 126 72 C134 66 142 74 146 70"/>
+      <path class="noodle-line" d="M60 68 C72 60 84 74 96 66 C108 58 120 72 132 64"/>
+      <!-- front strand draped over the near lip of the rim -->
+      <path class="noodle-line noodle-near" d="M76 85 C88 92 112 92 124 85"/>
+    </svg>
+  </div>
+
+  <!-- Corner-device right-click menu (D2②): the mouse user's direct exits —
+       恢复显示 / 退出程序. Same DOM-popup pattern as #lib-menu. -->
+  <div id="noodle-menu" class="hidden" role="menu">
+    <button id="noodle-menu-restore" type="button" class="lib-menu-item" role="menuitem">恢复显示</button>
+    <button id="noodle-menu-quit" type="button" class="lib-menu-item" role="menuitem">退出程序</button>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

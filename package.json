@@ -1,0 +1,52 @@
+{
+  "name": "mobi-reader",
+  "version": "1.0.0",
+  "description": "Electron MOBI reader with Kindle PaperWhite-style UI",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/run.js",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^25.1.8",
+    "jsdom": "^31.3.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@lingo-reader/mobi-parser": "^0.4.7"
+  },
+  "build": {
+    "appId": "com.mobi.reader",
+    "productName": "mobi-reader",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "style.css",
+      "fonts.css",
+      "theme-init.js",
+      "book-loader.js",
+      "fonts"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg"
+      ]
+    },
+    "nsis": {}
+  }
+}

@@ -1,0 +1,211 @@
+// tests/settings.test.js — tasks_3#5 S1 B 段（renderer Esc behavior dispatch）
+// "按下 Esc 时" = quit | tray(默认) | noodle, live-read from localStorage key
+// 'pw-esc-action' on EVERY press (no caching). This file holds the settings
+// batch tests: B 段 = jsdom behavior pins against the REAL renderer.js; A 段
+// (static main/preload source pins) is appended in S2/S3.
+'use strict';
+const { test, assert, assertEq } = require('./harness');
+const { createAppEnv } = require('./browser');
+
+function setup() { const dom = createAppEnv(); return { dom, w: dom.window }; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc   = (w, extra) => w.document.dispatchEvent(
+  new w.KeyboardEvent('keydown', Object.assign({ key: 'Escape', bubbles: true, cancelable: true }, extra || {})));
+
+test('B1 default choice is tray: single Esc minimizes to tray — never quits, never enters noodle mode', async () => {
+  const { dom, w } = setup();
+  esc(w);
+  assertEq(dom.__calls.minimize.length, 1, 'one minimizeToTray call on the first Esc (default)');
+  assertEq(dom.__calls.quit.length, 0, 'no quit on a single default Esc');
+  await sleep(600);   // past where a legacy grace window would have entered noodle mode
+  assertEq(w.__internals.noodleState, 'normal', 'state stays normal (no residual grace timer)');
+  assert(!w.document.documentElement.classList.contains('noodle'), 'no .noodle class after the default Esc');
+});
+
+test('B2 choice=quit: single Esc quits immediately — no grace window, no tray call', async () => {
+  const { dom, w } = setup();
+  w.localStorage.setItem('pw-esc-action', 'quit');
+  esc(w);
+  assertEq(dom.__calls.quit.length, 1, 'one quit on the first Esc (choice=quit)');
+  assertEq(dom.__calls.minimize.length, 0, 'no tray call when choice=quit');
+  await sleep(600);   // no grace window exists for choice=quit: nothing may fire late
+  assertEq(w.__internals.noodleState, 'normal', 'state stays normal (no easter egg)');
+  assert(!w.document.documentElement.classList.contains('noodle'), 'no .noodle class after a quit Esc');
+});
+
+test('B3 choice=noodle: legacy grace path preserved verbatim (regression guard)', async () => {
+  const { w } = setup();
+  w.localStorage.setItem('pw-esc-action', 'noodle');
+  esc(w);
+  await sleep(560);   // past the pinned 500ms grace window
+  assertEq(w.__internals.noodleState, 'flying', 'choice=noodle still enters noodle mode after the grace window');
+});
+
+test('B4 choice is live-read per press with no residual state: tray→quit mid-session switches immediately', async () => {
+  const { dom, w } = setup();
+  esc(w);                                   // default (tray)
+  assertEq(dom.__calls.minimize.length, 1, 'first Esc minimizes to tray (default)');
+  await sleep(600);                        // settle: nothing pending from the first press
+  assertEq(w.__internals.noodleState, 'normal', 'still normal before the switch');
+  w.localStorage.setItem('pw-esc-action', 'quit');   // radio change applies on the next press — no caching
+  esc(w);                                   // second Esc under choice=quit
+  assertEq(dom.__calls.quit.length, 1, 'second Esc quits immediately after the live re-read');
+  assertEq(w.__internals.noodleState, 'normal', 'state stays normal (no noodle residue from either press)');
+});
+
+// ---------- S2: settings panel UI + wiring — A 段 static pins + B 段 jsdom behavior ----------
+const fs = require('fs');
+const path = require('path');
+function readSrc(name) { return fs.readFileSync(path.join(__dirname, '..', name), 'utf8'); }
+
+test('A3 settings panel structure pin (index.html): hidden by default, three esc-action radios in order, exact labels, no checked attr, gear button inside #topbar', () => {
+  const html = readSrc('index.html');
+  // #settings-panel exists and starts hidden
+  const mPanel = /<div id="settings-panel"([^>]*)>/.exec(html);
+  assert(mPanel, '#settings-panel must exist in index.html');
+  assert(/class="[^"]*\bhidden\b"/.test(mPanel[1]), '#settings-panel must start with the hidden class (got: ' + mPanel[1].trim() + ')');
+  // exactly three radios wrapped in set-row labels; order, values and label texts pinned verbatim
+  const rows = [...html.matchAll(/<label class="set-row"><input type="radio" name="esc-action"([^>]*)>([\s\S]*?)<\/label>/g)];
+  assertEq(rows.length, 3, 'exactly three <input type="radio" name="esc-action"> wrapped in set-row labels');
+  const vals = [];
+  const texts = [];
+  for (const r of rows) {
+    const mV = /value="([^"]*)"/.exec(r[1]);
+    assert(mV, 'each esc-action radio needs a value attribute: <input' + r[1] + '>');
+    vals.push(mV[1]);
+    assert(!/\bchecked\b/.test(r[1]), 'no radio may carry a checked attribute (renderer syncEscRadios decides): <input' + r[1] + '>');
+    texts.push(r[2].trim());
+  }
+  assertEq(vals.join(','), 'quit,tray,noodle', 'radio value order must be exactly quit/tray/noodle (got: ' + vals.join(',') + ')');
+  assertEq(texts.join('|'), '退出程序|最小化到托盘|盖泡面', 'label texts must match verbatim (got: ' + texts.join('|') + ')');
+  // #btn-settings exists, carries icon-btn, and lives inside #topbar (before </header>)
+  const mBtn = /<button id="btn-settings"([^>]*)>/.exec(html);
+  assert(mBtn, '#btn-settings button must exist in index.html');
+  assert(/class="[^"]*\bicon-btn\b"/.test(mBtn[1]), '#btn-settings must carry the icon-btn class (got: ' + mBtn[1].trim() + ')');
+  const topbarOpen = html.indexOf('<header id="topbar">');
+  assert(topbarOpen >= 0, '#topbar must open in index.html');
+  const headerClose = html.indexOf('</header>', topbarOpen);   // the FIRST </header> is #lib-header's (earlier)
+  assert(headerClose > topbarOpen, '#topbar must close after it opens in index.html');
+  const btnAt = html.indexOf('id="btn-settings"');
+  assert(btnAt > topbarOpen && btnAt < headerClose, '#btn-settings must sit inside #topbar (before </header>)');
+});
+
+test('A4 settings panel CSS pin (style.css): base rule top == calc(var(--bezel) + var(--topbar-h)), z-index exactly 49', () => {
+  const css = readSrc('style.css');
+  // first `#settings-panel {` rule whose body declares position: — the base rule
+  // (same pattern as tests/panel-align.test.js cssRuleBody; the font-family group
+  // lists "#settings-panel," with a comma, so it cannot match).
+  let i = -1, body = null;
+  for (;;) {
+    i = css.indexOf('#settings-panel {', i + 1);
+    if (i < 0) throw new Error('CSS rule not found: #settings-panel');
+    const open = css.indexOf('{', i);
+    const cand = css.slice(open + 1, css.indexOf('}', open));
+    if (/position:/.test(cand)) { body = cand; break; }
+  }
+  assert(/top:\s*calc\(var\(--bezel\) \+ var\(--topbar-h\)\)/.test(body),
+    '#settings-panel base top must be exactly calc(var(--bezel) + var(--topbar-h)) (got: ' + ((body.match(/top:\s*[^;]+/) || ['none'])[0]) + ')');
+  assert(/z-index:\s*49\b/.test(body), '#settings-panel base z-index must be exactly 49 (got: ' + ((body.match(/z-index:\s*[^;]+/) || ['none'])[0]) + ')');
+});
+
+test('B5 settings panel wins on Esc: closes first, no tray/quit side effects', async () => {
+  const { dom, w } = setup();
+  const btn = w.document.getElementById('btn-settings');
+  const panel = w.document.getElementById('settings-panel');
+  assert(btn && panel, '#btn-settings and #settings-panel must exist in the loaded DOM');
+  btn.click();   // open
+  assert(!panel.classList.contains('hidden'), 'clicking #btn-settings opens the settings panel');
+  esc(w);        // Esc while the panel is open
+  assert(panel.classList.contains('hidden'), 'Esc closes the open settings panel (a panel always wins)');
+  assertEq(dom.__calls.minimize.length, 0, 'no minimizeToTray call when Esc closed the panel');
+  assertEq(dom.__calls.quit.length, 0, 'no quit call when Esc closed the panel');
+});
+
+test('B6 radio choice persists to localStorage and echoes back on reopen', async () => {
+  const { dom, w } = setup();
+  const btn = w.document.getElementById('btn-settings');
+  assert(btn && w.document.getElementById('settings-panel'), '#btn-settings and #settings-panel must exist in the loaded DOM');
+  btn.click();   // open
+  const radios = () => [...w.document.querySelectorAll('#settings-panel input[name="esc-action"]')];
+  const noodle = (radios().find((r) => r.value === 'noodle'));
+  assert(noodle, 'the value=noodle radio must exist inside #settings-panel');
+  noodle.checked = true;
+  noodle.dispatchEvent(new w.Event('change'));
+  assertEq(w.localStorage.getItem('pw-esc-action'), 'noodle', "changing to noodle persists pw-esc-action='noodle'");
+  btn.click();   // close
+  assert(w.document.getElementById('settings-panel').classList.contains('hidden'), '#btn-settings toggles the panel closed');
+  btn.click();   // reopen
+  const again = (radios().find((r) => r.value === 'noodle'));
+  assert(again.checked === true, 'the stored choice echoes back: noodle radio is checked after reopening');
+});
+
+test('B7 three-way mutex + outside click closes the settings panel', async () => {
+  const { dom, w } = setup();
+  const btnSize = w.document.getElementById('btn-size');
+  const btnSettings = w.document.getElementById('btn-settings');
+  assert(btnSize && btnSettings, '#btn-size and #btn-settings must both exist in the loaded DOM');
+  btnSize.click();     // open the size panel first
+  btnSettings.click(); // switch to settings: three-way mutex
+  const sizePanel = w.document.getElementById('size-panel');
+  const panel = w.document.getElementById('settings-panel');
+  assert(sizePanel.classList.contains('hidden'), 'opening settings must close the size panel (mutex)');
+  assert(!panel.classList.contains('hidden'), 'the settings panel is visible after the switch');
+  w.document.body.click();   // a click outside every panel and toggle button
+  assert(panel.classList.contains('hidden'), 'an outside click closes the settings panel');
+});
+
+// ---------- S3: tray + minimize IPC (A 段 static pins for preload/main) ----------
+
+test('A1 preload pin: minimizeToTray sends exactly window:minimize', () => {
+  const pre = readSrc('preload.js');
+  assert(pre.includes('minimizeToTray'), 'preload.js must expose minimizeToTray');
+  assert(/minimizeToTray:\s*\(\)\s*=>\s*ipcRenderer\.send\(['"]window:minimize['"]\)/.test(pre),
+    "preload minimizeToTray must bind exactly ipcRenderer.send('window:minimize')");
+});
+
+test('A2 main pin: Tray owned by main, lazy on window:minimize; Alt+F4 close untouched', () => {
+  const src = readSrc('main.js');
+  assert(src.includes("ipcMain.on('window:minimize'"), "main.js must handle ipcMain.on('window:minimize')");
+  assert(src.includes('new Tray('), 'main.js must construct new Tray(...)');
+  assert(src.includes('nativeImage.createFromDataURL('), 'tray icon must come from nativeImage.createFromDataURL(');
+  assert(/data:image\/png;base64/.test(src), 'tray icon must be an inline data:image/png;base64 constant (no asset file)');
+  assert(/label:\s*'显示'/.test(src), "menu template must contain the label 「显示」");
+  assert(/label:\s*'退出程序',\s*click:\s*\(\)\s*=>\s*app\.quit\(\)/.test(src), "menu item 「退出程序」 must click → app.quit()");
+  const clickAt = src.indexOf("tray.on('click'");
+  assert(clickAt >= 0, "main.js must bind tray.on('click')");
+  const handler = src.slice(clickAt, clickAt + 200);
+  assert(handler.includes('show()'), 'tray left-click handler must call show()');
+  assert(handler.includes('focus()'), 'tray left-click handler must call focus()');
+  assert(!src.includes("win.on('close'"), "Alt+F4 semantics untouched: main.js must NOT intercept win.on('close')");
+});
+
+// ---------- tasks_4#3: settings head title + one-row layout + ink-colored radios ----------
+
+test('A5 settings panel HTML pin: head reads 选择ESC键的功能; the old bare 设置 title is gone from the panel', () => {
+  const html = readSrc('index.html');
+  const start = html.indexOf('<div id="settings-panel"');
+  assert(start >= 0, '#settings-panel must exist in index.html');
+  const end = html.indexOf('<!-- TOC drawer -->', start);
+  assert(end > start, 'the <!-- TOC drawer --> marker must follow the #settings-panel block');
+  const block = html.slice(start, end);
+  assert(/<div class="lp-head"><span>选择ESC键的功能<\/span><\/div>/.test(block),
+    '#settings-panel head must read exactly <div class="lp-head"><span>选择ESC键的功能</span></div>');
+  assert(!/<span>设置<\/span>/.test(block), 'the old bare 设置 title span must be gone from the panel');
+});
+
+test('A6 settings panel CSS pin: one-row flex layout + radio accent-color follows body ink', () => {
+  const css = readSrc('style.css');
+  // first `#settings-panel {` rule whose body declares position: — the base rule (same scan as A4)
+  let i = -1, body = null;
+  for (;;) {
+    i = css.indexOf('#settings-panel {', i + 1);
+    if (i < 0) throw new Error('CSS rule not found: #settings-panel');
+    const open = css.indexOf('{', i);
+    const cand = css.slice(open + 1, css.indexOf('}', open));
+    if (/position:/.test(cand)) { body = cand; break; }
+  }
+  assert(/display:\s*flex/.test(body), '#settings-panel base rule must declare display:flex (one-row layout)');
+  assert(/align-items:\s*center/.test(body), '#settings-panel base rule must declare align-items:center');
+  assert(/#settings-panel input\[type="radio"\]\s*\{\s*accent-color:\s*var\(--ink\)\s*\}/.test(css),
+    'style.css must contain #settings-panel input[type="radio"] { accent-color: var(--ink); }');
+});

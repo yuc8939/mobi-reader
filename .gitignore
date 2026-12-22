@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build output (electron-builder)
+dist/
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
+
+# Local dev notes & scratch files (not part of the app source)
+TODO.md
+SUBTASKS.md
+tasks_*.md
+tmp_*.js
+Chinese/
+.opencode/

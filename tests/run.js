@@ -1,0 +1,24 @@
+// tests/run.js — unit test runner: register all test files, run, exit non-zero on failure
+'use strict';
+require('./pagination.test');
+require('./image-footprint.test');
+require('./nav.test');
+require('./english.test');
+require('./toc.test');
+require('./size.test');
+require('./fonts.test');
+require('./shelf.test');
+require('./library-logo.test');
+require('./frame.test');
+require('./books.test');
+require('./drop.test');
+require('./library-dir.test');
+require('./library-search.test');
+require('./orphan-line.test');
+require('./noodle.test');
+require('./panel-align.test');
+require('./theme-icons.test');
+require('./settings.test');
+require('./tray-icon.test');
+const { finish } = require('./harness');
+finish('unit tests').then((ok) => process.exit(ok ? 0 : 1));
