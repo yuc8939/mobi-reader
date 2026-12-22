@@ -234,7 +234,7 @@ test('A5 settings panel HTML pin: head reads 选择ESC键的功能; the old bare
   assert(!/<span>设置<\/span>/.test(block), 'the old bare 设置 title span must be gone from the panel');
 });
 
-test('A6 settings panel CSS pin: one-setting-per-row column layout + radio accent-color follows body ink', () => {
+test('A6 settings panel CSS pin: one-setting-GROUP-per-row layout + radio accent-color follows body ink', () => {
   const css = readSrc('style.css');
   // first `#settings-panel {` rule whose body declares position: — the base rule (same scan as A4)
   let i = -1, body = null;
@@ -246,9 +246,14 @@ test('A6 settings panel CSS pin: one-setting-per-row column layout + radio accen
     if (/position:/.test(cand)) { body = cand; break; }
   }
   assert(/display:\s*flex/.test(body), '#settings-panel base rule must declare display:flex');
-  // one setting per row: vertical stack, rows stretch full width (no wrap — column layout)
-  assert(/flex-direction:\s*column/.test(body), '#settings-panel base rule must declare flex-direction:column (one setting per row)');
+  // one setting GROUP per row: vertical stack of .set-item rows, stretched full width
+  assert(/flex-direction:\s*column/.test(body), '#settings-panel base rule must declare flex-direction:column (one setting group per row)');
   assert(/align-items:\s*stretch/.test(body), '#settings-panel base rule must declare align-items:stretch (full-width rows)');
+  // .set-item = one horizontal row: title + all its radios side by side, vertically centered
+  const mItem = /\.set-item\s*\{([^}]*)\}/.exec(css);
+  assert(mItem, '.set-item rule must exist in style.css (one setting group per row)');
+  assert(/display:\s*flex/.test(mItem[1]), '.set-item must declare display:flex (title + radios on one line)');
+  assert(/align-items:\s*center/.test(mItem[1]), '.set-item must declare align-items:center (vertical centering within the row)');
   // inside a .set-row the label text and its radio share one horizontal line, vertically centered
   const mRow = /\.set-row\s*\{([^}]*)\}/.exec(css);
   assert(mRow, '.set-row rule must exist in style.css');

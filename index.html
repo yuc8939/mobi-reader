@@ -177,14 +177,19 @@
     <!-- Settings (tasks_3#5): "按下 Esc 时" radio group — choice persists to localStorage pw-esc-action.
          Language switcher: same pattern, persisted to pw-lang; change re-translates the UI live. -->
     <div id="settings-panel" class="hidden">
-      <!-- 每个设置项独占一行（CSS: #settings-panel 纵向 flex）；行内文字在前、单选框在后，水平居中对齐 -->
-      <div class="lp-head"><span data-i18n="settings.escTitle">选择ESC键的功能</span></div>
-      <label class="set-row"><span data-i18n="settings.escQuit">退出程序</span><input type="radio" name="esc-action" value="quit"></label>
-      <label class="set-row"><span data-i18n="settings.escTray">最小化到托盘</span><input type="radio" name="esc-action" value="tray"></label>
-      <label class="set-row"><span data-i18n="settings.escNoodle">盖泡面</span><input type="radio" name="esc-action" value="noodle"></label>
-      <div class="lp-head lang-head"><span data-i18n="settings.language">界面语言</span></div>
-      <label class="set-row"><span>简体中文</span><input type="radio" name="lang" value="zh-CN"></label>
-      <label class="set-row"><span>English</span><input type="radio" name="lang" value="en-US"></label>
+      <!-- 每个设置项（分组）独占一行：.set-item 横向 flex，标题 + 该项全部单选框排在同一行；
+           行内文字在前、单选框在后，垂直居中对齐 -->
+      <div class="set-item">
+        <div class="lp-head"><span data-i18n="settings.escTitle">选择ESC键的功能</span></div>
+        <label class="set-row"><span data-i18n="settings.escQuit">退出程序</span><input type="radio" name="esc-action" value="quit"></label>
+        <label class="set-row"><span data-i18n="settings.escTray">最小化到托盘</span><input type="radio" name="esc-action" value="tray"></label>
+        <label class="set-row"><span data-i18n="settings.escNoodle">盖泡面</span><input type="radio" name="esc-action" value="noodle"></label>
+      </div>
+      <div class="set-item">
+        <div class="lp-head lang-head"><span data-i18n="settings.language">界面语言</span></div>
+        <label class="set-row"><span>简体中文</span><input type="radio" name="lang" value="zh-CN"></label>
+        <label class="set-row"><span>English</span><input type="radio" name="lang" value="en-US"></label>
+      </div>
     </div>
 
     <!-- TOC drawer -->
