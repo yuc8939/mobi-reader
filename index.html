@@ -30,21 +30,21 @@
             <path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/>
             <path d="M5 41 H45"/>
           </svg>
-          <h1>我的图书馆</h1>
+          <h1 data-i18n="lib.title">我的图书馆</h1>
         </div>
         <!-- 首页只有 主题 / 背光灯 / 打开书籍：字体、字号、字重 是正文页（顶栏）的控件，
              书架上不再重复出现（用户要求）。 -->
         <div class="lib-actions">
-          <button id="btn-theme-lib" class="icon-btn" title="切换主题"></button>
-          <button id="btn-light-lib" class="icon-btn" title="背光灯">✦</button>
-          <button id="btn-open-lib" class="kindle-btn small">＋ 打开书籍</button>
-          <button id="btn-open-dir" class="kindle-btn small">打开目录</button>
+          <button id="btn-theme-lib" class="icon-btn" data-i18n-title="theme.toggle" title="切换主题"></button>
+          <button id="btn-light-lib" class="icon-btn" data-i18n-title="light.title" title="背光灯">✦</button>
+          <button id="btn-open-lib" class="kindle-btn small" data-i18n="open.book">＋ 打开书籍</button>
+          <button id="btn-open-dir" class="kindle-btn small" data-i18n="open.dir">打开目录</button>
         </div>
       </header>
 
       <!-- 搜索行（SUBTASKS S2①）：#lib-header 正下方独立一行，仅书架有书时显示
            （renderer.js renderLibrary 三态切换）；按书名 OR 作者实时过滤，不区分大小写。 -->
-      <div id="lib-search" class="lib-search hidden"><input type="search" id="lib-search-input" placeholder="按书名 / 作者搜索…"></div>
+      <div id="lib-search" class="lib-search hidden"><input type="search" id="lib-search-input" data-i18n-placeholder="search.placeholder" placeholder="按书名 / 作者搜索…"></div>
 
       <div id="lib-empty" class="lib-empty">
         <div class="empty-icon">
@@ -58,15 +58,15 @@
           </svg>
         </div>
         <h2>PaperWhite Reader</h2>
-        <p class="empty-sub">Kindle 质感 · MOBI 电子书阅读器</p>
-        <button id="btn-open-empty" class="kindle-btn">打开书籍</button>
-        <p class="empty-hint">支持 .mobi / .azw / .azw3 / .prc · 打开过的书会出现在书架上</p>
+        <p class="empty-sub" data-i18n="empty.sub">Kindle 质感 · MOBI 电子书阅读器</p>
+        <button id="btn-open-empty" class="kindle-btn" data-i18n="open.bookShort">打开书籍</button>
+        <p class="empty-hint" data-i18n="empty.hint">支持 .mobi / .azw / .azw3 / .prc · 打开过的书会出现在书架上</p>
       </div>
 
       <!-- 无匹配态（SUBTASKS S2④）：有书但全部被搜索滤掉。与 #lib-empty（无书 hero，含打开书籍/目录导入引导）严格区分；文案由 renderer.js 用 textContent 写入防注入。 -->
       <div id="lib-no-match" class="lib-nomatch hidden">
         <p id="lib-nomatch-text"></p>
-        <button id="btn-clear-search" class="kindle-btn small">清除搜索</button>
+        <button id="btn-clear-search" class="kindle-btn small" data-i18n="search.clear">清除搜索</button>
       </div>
 
       <div id="lib-grid" class="lib-grid hidden"></div>
@@ -75,16 +75,16 @@
     <!-- Reader -->
     <section id="reader" class="hidden">
       <header id="topbar">
-        <button id="btn-menu" class="icon-btn" title="目录 (T)">☰</button>
+        <button id="btn-menu" class="icon-btn" data-i18n-title="topbar.toc" title="目录 (T)">☰</button>
         <div id="book-title" title=""></div>
         <div id="page-indicator">–</div>
-        <button id="btn-mode" class="icon-btn" title="分页 / 连续滚动"></button>
-        <button id="btn-font" class="icon-btn" title="切换字体（宋 / 楷 / 黑）">宋</button>
-        <button id="btn-size" class="icon-btn" title="调整字号">Aa</button>
-        <button id="btn-theme" class="icon-btn" title="切换主题"></button>
-        <button id="btn-light" class="icon-btn" title="背光灯">✦</button>
-        <button id="btn-settings" class="icon-btn" title="设置">⚙</button>
-        <button id="btn-lib" class="icon-btn" title="我的图书馆"><svg class="lib-logo lib-logo--btn" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 39 V10 H15 V39"/><path d="M17 39 V14 H23 V39" opacity=".5"/><path d="M25 39 V8 H31 V39"/><path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/><path d="M5 41 H45"/></svg></button>
+        <button id="btn-mode" class="icon-btn" data-i18n-title="mode.toggle" title="分页 / 连续滚动"></button>
+        <button id="btn-font" class="icon-btn" data-i18n-title="font.toggle" title="切换字体（宋 / 楷 / 黑）">宋</button>
+        <button id="btn-size" class="icon-btn" data-i18n-title="size.adjust" title="调整字号">Aa</button>
+        <button id="btn-theme" class="icon-btn" data-i18n-title="theme.toggle" title="切换主题"></button>
+        <button id="btn-light" class="icon-btn" data-i18n-title="light.title" title="背光灯">✦</button>
+        <button id="btn-settings" class="icon-btn" data-i18n-title="settings.title" title="设置">⚙</button>
+        <button id="btn-lib" class="icon-btn" data-i18n-title="lib.title" title="我的图书馆"><svg class="lib-logo lib-logo--btn" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 39 V10 H15 V39"/><path d="M17 39 V14 H23 V39" opacity=".5"/><path d="M25 39 V8 H31 V39"/><path d="M31 16 L35.4 14.9 L41 37.7 L36.7 38.8 Z"/><path d="M5 41 H45"/></svg></button>
       </header>
 
       <div id="progress"><div id="progress-fill"></div></div>
@@ -113,7 +113,7 @@
           <!-- Loading badge: shown while a re-pagination is pending or computing
                (image settling, window-resize, font-change). Centered in the page:
                paged mode shows NO content until the pass completes. -->
-          <div id="loading-badge" class="hidden"><span class="lb-spin"></span>重新分页中…</div>
+          <div id="loading-badge" class="hidden"><span class="lb-spin"></span><span data-i18n="repaginating">重新分页中…</span></div>
         </main>
       </div>
 
@@ -121,7 +121,7 @@
       <div id="fn-panel" class="hidden">
         <div class="fn-head">
           <span id="fn-num" class="fn-num"></span>
-          <button id="fn-close" class="icon-btn" title="关闭注释">✕</button>
+          <button id="fn-close" class="icon-btn" data-i18n-title="footnote.close" title="关闭注释">✕</button>
         </div>
         <div id="fn-body" class="fn-body book-content"></div>
       </div>
@@ -137,54 +137,58 @@
          file to a chosen location; 打开所在目录 opens the system file browser
          at the original file. -->
     <div id="lib-menu" class="hidden" role="menu">
-      <button id="lib-menu-save" type="button" class="lib-menu-item" role="menuitem">另存为…</button>
-      <button id="lib-menu-reveal" type="button" class="lib-menu-item" role="menuitem">打开所在目录</button>
+      <button id="lib-menu-save" type="button" class="lib-menu-item" data-i18n="menu.saveAs" role="menuitem">另存为…</button>
+      <button id="lib-menu-reveal" type="button" class="lib-menu-item" data-i18n="menu.reveal" role="menuitem">打开所在目录</button>
     </div>
 
     <!-- Front light: veil tints the screen; panel holds the brightness slider -->
     <div id="light-veil"></div>
     <div id="light-panel" class="hidden">
-      <div class="lp-head"><span>背光灯</span><b id="light-pct">80%</b></div>
+      <div class="lp-head"><span data-i18n="light.title">背光灯</span><b id="light-pct">80%</b></div>
       <!-- 21 discrete steps: 0% … 100% in 5% increments (renderer.js lightStepBy).
             − / + buttons step one level; the bar spans the full width between them. -->
       <div class="size-row">
-        <button id="light-minus" type="button" class="size-step" title="背光灯 −5%" aria-label="背光灯减一档">−</button>
+        <button id="light-minus" type="button" class="size-step" data-i18n-title="light.minusTitle" data-i18n-aria-label="light.minusAria" title="背光灯 −5%" aria-label="背光灯减一档">−</button>
         <input id="light-slider" type="range" min="0" max="100" step="5" value="80">
-        <button id="light-plus" type="button" class="size-step" title="背光灯 +5%" aria-label="背光灯加一档">+</button>
+        <button id="light-plus" type="button" class="size-step" data-i18n-title="light.plusTitle" data-i18n-aria-label="light.plusAria" title="背光灯 +5%" aria-label="背光灯加一档">+</button>
       </div>
     </div>
     <div id="size-panel" class="hidden">
-      <div class="lp-head"><span>字号</span><b id="size-pct">5</b></div>
+      <div class="lp-head"><span data-i18n="panel.size">字号</span><b id="size-pct">5</b></div>
       <!-- 14 discrete steps: 1=50%, 5=100%, 14=200% (renderer.js sizePctForLevel).
            − / + buttons step one level; the bar spans the full width between them. -->
       <div class="size-row">
-        <button id="size-minus" type="button" class="size-step" title="字号 −1 档" aria-label="字号减一档">−</button>
+        <button id="size-minus" type="button" class="size-step" data-i18n-title="size.minusTitle" data-i18n-aria-label="size.minusAria" title="字号 −1 档" aria-label="字号减一档">−</button>
         <input id="size-slider" type="range" min="1" max="14" step="1" value="5">
-        <button id="size-plus" type="button" class="size-step" title="字号 +1 档" aria-label="字号加一档">+</button>
+        <button id="size-plus" type="button" class="size-step" data-i18n-title="size.plusTitle" data-i18n-aria-label="size.plusAria" title="字号 +1 档" aria-label="字号加一档">+</button>
       </div>
       <!-- 5 discrete weight steps: 1=100% (400) … 5=200% (800), +25%/step
            (renderer.js weightForLevel). Same step/label semantics as the size row. -->
-      <div class="lp-head w-head"><span>字重</span><b id="weight-pct">1</b></div>
+      <div class="lp-head w-head"><span data-i18n="panel.weight">字重</span><b id="weight-pct">1</b></div>
       <div class="size-row">
-        <button id="weight-minus" type="button" class="size-step" title="字重 −1 档" aria-label="字重减一档">−</button>
+        <button id="weight-minus" type="button" class="size-step" data-i18n-title="weight.minusTitle" data-i18n-aria-label="weight.minusAria" title="字重 −1 档" aria-label="字重减一档">−</button>
         <input id="weight-slider" type="range" min="1" max="5" step="1" value="1">
-        <button id="weight-plus" type="button" class="size-step" title="字重 +1 档" aria-label="字重加一档">+</button>
+        <button id="weight-plus" type="button" class="size-step" data-i18n-title="weight.plusTitle" data-i18n-aria-label="weight.plusAria" title="字重 +1 档" aria-label="字重加一档">+</button>
       </div>
     </div>
 
-    <!-- Settings (tasks_3#5): "按下 Esc 时" radio group — choice persists to localStorage pw-esc-action -->
+    <!-- Settings (tasks_3#5): "按下 Esc 时" radio group — choice persists to localStorage pw-esc-action.
+         Language switcher: same pattern, persisted to pw-lang; change re-translates the UI live. -->
     <div id="settings-panel" class="hidden">
-      <div class="lp-head"><span>选择ESC键的功能</span></div>
-      <label class="set-row"><input type="radio" name="esc-action" value="quit">退出程序</label>
-      <label class="set-row"><input type="radio" name="esc-action" value="tray">最小化到托盘</label>
-      <label class="set-row"><input type="radio" name="esc-action" value="noodle">盖泡面</label>
+      <div class="lp-head"><span data-i18n="settings.escTitle">选择ESC键的功能</span></div>
+      <label class="set-row"><input type="radio" name="esc-action" value="quit"><span data-i18n="settings.escQuit">退出程序</span></label>
+      <label class="set-row"><input type="radio" name="esc-action" value="tray"><span data-i18n="settings.escTray">最小化到托盘</span></label>
+      <label class="set-row"><input type="radio" name="esc-action" value="noodle"><span data-i18n="settings.escNoodle">盖泡面</span></label>
+      <div class="lp-head lang-head"><span data-i18n="settings.language">界面语言</span></div>
+      <label class="set-row"><input type="radio" name="lang" value="zh-CN">简体中文</label>
+      <label class="set-row"><input type="radio" name="lang" value="en-US">English</label>
     </div>
 
     <!-- TOC drawer -->
     <aside id="toc-drawer" class="hidden">
       <div class="toc-header">
-        <span class="toc-title">目录</span>
-        <button id="btn-close-toc" class="icon-btn">✕</button>
+        <span class="toc-title" data-i18n="toc.title">目录</span>
+        <button id="btn-close-toc" class="icon-btn" data-i18n-aria-label="footnote.close" aria-label="关闭注释">✕</button>
       </div>
       <div id="toc-list" class="toc-list"></div>
     </aside>
@@ -193,12 +197,12 @@
 
     <!-- 右下角拖拽手柄：拖动调整阅读区域大小（renderer.js startDeviceResize）。
          边框本身是移动手柄：按住外圈边框拖动可移动整个阅读区域。 -->
-    <div id="corner-resize" title="拖动调整阅读区域大小"></div>
+    <div id="corner-resize" data-i18n-title="resize.hint" title="拖动调整阅读区域大小"></div>
 
     <!-- tasks_3#4: 泡面专有电子纸界面（计时器）。与 #library/#reader 平级、在 #app 子树内 →
          继承 cornered --bezel 覆写并天然限定在屏盒。pointer-events:none：不挡边框拖拽/角落缩放。 -->
     <div id="noodle-screen">
-      <div class="ns-cap">🍜 泡面时间</div>
+      <div class="ns-cap" data-i18n="noodle.time">🍜 泡面时间</div>
       <div id="ns-time">0:00</div>
     </div>
   </div>
@@ -243,10 +247,13 @@
   <!-- Corner-device right-click menu (D2②): the mouse user's direct exits —
        恢复显示 / 退出程序. Same DOM-popup pattern as #lib-menu. -->
   <div id="noodle-menu" class="hidden" role="menu">
-    <button id="noodle-menu-restore" type="button" class="lib-menu-item" role="menuitem">恢复显示</button>
-    <button id="noodle-menu-quit" type="button" class="lib-menu-item" role="menuitem">退出程序</button>
+    <button id="noodle-menu-restore" type="button" class="lib-menu-item" data-i18n="menu.restore" role="menuitem">恢复显示</button>
+    <button id="noodle-menu-quit" type="button" class="lib-menu-item" data-i18n="menu.quit" role="menuitem">退出程序</button>
   </div>
 
+  <script src="locales/zh-CN.js"></script>
+  <script src="locales/en-US.js"></script>
+  <script src="i18n.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

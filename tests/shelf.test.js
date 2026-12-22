@@ -34,7 +34,11 @@ function cssRuleBody(css, sel, filter) {
 
 test('shelf title is 我的图书馆 (the old 我的书籍 is gone)', () => {
   const html = readHtml();
-  assert(/<h1>我的图书馆<\/h1>/.test(html), 'the shelf header reads 我的图书馆');
+  // i18n: the header text now rides on data-i18n="lib.title"; the literal in
+  // the markup AND the zh-CN pack value must both still read 我的图书馆.
+  assert(/<h1[^>]*data-i18n="lib\.title"[^>]*>我的图书馆<\/h1>/.test(html), 'the shelf header reads 我的图书馆');
+  require('../locales/zh-CN.js');   // UMD: populates globalThis.I18N_PACKS in Node
+  assertEq(globalThis.I18N_PACKS['zh-CN']['lib.title'], '我的图书馆', "the zh-CN pack's lib.title reads 我的图书馆");
   assert(!/我的书籍/.test(html), 'the old title 我的书籍 no longer appears');
 });
 

@@ -237,7 +237,7 @@ function fixInlineGlyphs(h) {
 async function getChapterHtml(id) {
   if (chapterCache.has(id)) return chapterCache.get(id);
   const res = await window.reader.getChapter(id);
-  if (!res || !res.ok) throw new Error((res && res.error) || '无法加载章节');
+  if (!res || !res.ok) throw new Error((res && res.error) || i18n.t('err.loadChapter'));
   const proc = preprocess(res.html);
   chapterCache.set(id, proc);
   return proc;
@@ -1264,7 +1264,7 @@ async function loadChapter(i, target) {
     await render(proc.html, target === undefined ? 0 : target);
   } catch (e) {
     diag('loadChapter[' + i + '] failed: ' + (e && e.message || e));
-    toast('加载失败：' + e.message);
+    toast(i18n.t('toast.loadFailed', e.message));
   } finally {
     busy = false;
     updateUI();
@@ -1277,7 +1277,7 @@ function updateUI() {
   let inFrac;
   if (mode === 'paged') {
     const pc = pageCount();
-    els.indicator.textContent = '页 ' + (curPage + 1) + ' / ' + pc;
+    els.indicator.textContent = i18n.t('page.of', curPage + 1, pc);
     inFrac = pc > 1 ? curPage / (pc - 1) : 1;
   } else {
     const sh = scrollHeight(), vh = viewport();
@@ -1297,14 +1297,14 @@ function nextPage() {
     const np = curPage + 1;
     if (np < pageCount()) inkFlip(() => goToPage(np));
     else if (chapterIndex < book.spine.length - 1) loadChapter(chapterIndex + 1, 0);
-    else toast('已经是最后一页了');
+    else toast(i18n.t('toast.lastPage'));
   } else {
     if (!atBottom()) {
       els.page.scrollTop = Math.min(scrollHeight(), els.page.scrollTop + (viewport() - Math.min(80, Math.round(viewport() * 0.12))));
     } else if (chapterIndex < book.spine.length - 1) {
       loadChapter(chapterIndex + 1, 0);
     } else {
-      toast('已经是最后一页了');
+      toast(i18n.t('toast.lastPage'));
     }
   }
   updateUI();
@@ -1399,7 +1399,7 @@ async function gotoFilepos(pos) {
     // (a byte-fraction of the chapter is not a reliable visual proxy); the
     // renderer locates it in the DOM and scrolls it to the page top.
     const res = await window.reader.getChapter(ch.id, pos);
-    if (!res || !res.ok) throw new Error((res && res.error) || '无法加载章节');
+    if (!res || !res.ok) throw new Error((res && res.error) || i18n.t('err.loadChapter'));
     const proc = preprocess(res.html);
     activeFootnotes = proc.footnotes || {};
     closeFnPanel();
@@ -1407,7 +1407,7 @@ async function gotoFilepos(pos) {
     await render(proc.html, res.anchor ? 'anchor' : frac, frac);
   } catch (e) {
     diag('gotoFilepos failed: ' + (e && e.message || e));
-    toast('跳转失败：' + e.message);
+    toast(i18n.t('toast.jumpFailed', e.message));
   } finally {
     busy = false;
     updateUI();
@@ -1427,7 +1427,7 @@ async function gotoHref(href) {
   try { res = await window.reader.resolveHref(href); } catch (e) { /* ignore */ }
   if (!res || !res.ok || res.id == null) {
     diag('gotoHref unresolved: ' + href);
-    toast('无法定位该目录条目');
+    toast(i18n.t('toast.tocNotFound'));
     return;
   }
   const id = String(res.id);
@@ -1435,7 +1435,7 @@ async function gotoHref(href) {
   for (let i = 0; i < book.spine.length; i++) {
     if (String(book.spine[i].id) === id) { idx = i; break; }
   }
-  if (idx < 0) { diag('gotoHref: chapter not in spine: ' + id); toast('无法定位该目录条目'); return; }
+  if (idx < 0) { diag('gotoHref: chapter not in spine: ' + id); toast(i18n.t('toast.tocNotFound')); return; }
   busy = true;
   try {
     const proc = await getChapterHtml(id);
@@ -1447,7 +1447,7 @@ async function gotoHref(href) {
     await render(proc.html, 0);
     let node = null;
     if (res.selector) { try { node = els.content.querySelector(res.selector); } catch (e) { node = null; } }
-    if (!node) { toast('未找到目标位置，已回到章首'); return; }   // render already placed at chapter start
+    if (!node) { toast(i18n.t('toast.targetNotFound')); return; }   // render already placed at chapter start
     if (mode === 'paged') {
       // filteredOffsetAt only matches TEXT nodes — descend an element to its
       // first text node (the visual start of the target).
@@ -1456,7 +1456,7 @@ async function gotoHref(href) {
         const tw = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
         t = tw.nextNode();
       }
-      if (!t || !passesFilter(t)) { toast('未找到目标位置，已回到章首'); return; }
+      if (!t || !passesFilter(t)) { toast(i18n.t('toast.targetNotFound')); return; }
       const foff = filteredOffsetAt(t, 0);
       curPage = pageAtFilteredOffset(foff);
       setReadingPos(foff);   // a jump: the exact target becomes the absolute reading position
@@ -1468,7 +1468,7 @@ async function gotoHref(href) {
       range.setStart(node, 0);
       range.collapse(true);
       const rect = range.getBoundingClientRect();
-      if (!rect || (rect.top === 0 && rect.bottom === 0)) { toast('未找到目标位置，已回到章首'); return; }
+      if (!rect || (rect.top === 0 && rect.bottom === 0)) { toast(i18n.t('toast.targetNotFound')); return; }
       const pageRect = els.page.getBoundingClientRect();
       const absTop = Math.max(0, rect.top - pageRect.top + els.page.scrollTop);
       const vh = viewport(), sh = scrollHeight();
@@ -1486,7 +1486,7 @@ async function gotoHref(href) {
     }
   } catch (e) {
     diag('gotoHref failed: ' + (e && e.message || e));
-    toast('跳转失败：' + e.message);
+    toast(i18n.t('toast.jumpFailed', e.message));
   } finally {
     busy = false;
     updateUI();
@@ -1618,7 +1618,7 @@ const TOC_INDENT = 14;     // px per nesting level
 function renderToc(items) {
   els.tocList.innerHTML = '';
   if (!items.length) {
-    els.tocList.innerHTML = '<div class="toc-empty">本书没有可用的目录</div>';
+    els.tocList.innerHTML = '<div class="toc-empty">' + i18n.t('toc.empty') + '</div>';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -1655,7 +1655,7 @@ function showFootnote(num) {
   const html = activeFootnotes[num];
   if (!html || !els.fnPanel) return;
   activeFn = num;
-  els.fnNum.textContent = '注释 ' + num;
+  els.fnNum.textContent = i18n.t('footnote.num', num);
   els.fnBody.innerHTML = html;
   els.fnPanel.classList.remove('hidden');
   const prev = els.content.querySelector('.fn-marker.active');
@@ -1677,9 +1677,9 @@ const THEME_ICONS = {
   night: '<svg class="theme-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M42 25.6 A18 18 0 1 1 22.4 6 A14 14 0 0 0 42 25.6 Z"/></svg>',
 };
 const THEMES = [
-  { id: 'paper', icon: THEME_ICONS.paper, name: '暖纸色' },
-  { id: 'eink', icon: THEME_ICONS.eink, name: 'E-Ink 灰阶' },
-  { id: 'night', icon: THEME_ICONS.night, name: '夜间' },
+  { id: 'paper', icon: THEME_ICONS.paper, nameKey: 'theme.paper' },
+  { id: 'eink', icon: THEME_ICONS.eink, nameKey: 'theme.eink' },
+  { id: 'night', icon: THEME_ICONS.night, nameKey: 'theme.night' },
 ];
 let themeIdx = 0;
 try { themeIdx = Math.max(0, THEMES.findIndex(t => t.id === (document.documentElement.dataset.theme || 'paper'))); } catch (e) {}
@@ -1687,20 +1687,20 @@ function applyTheme() {
   const t = THEMES[themeIdx];
   document.documentElement.dataset.theme = t.id;
   try { localStorage.setItem('pw-theme', t.id); } catch (e) {}
-  els.btnTheme.innerHTML = t.icon; els.btnTheme.title = '切换主题';
-  els.btnThemeLib.innerHTML = t.icon; els.btnThemeLib.title = '切换主题';
+  els.btnTheme.innerHTML = t.icon; els.btnTheme.title = i18n.t('theme.toggle');
+  els.btnThemeLib.innerHTML = t.icon; els.btnThemeLib.title = i18n.t('theme.toggle');
 }
 function cycleTheme() {
   themeIdx = (themeIdx + 1) % THEMES.length;
   applyTheme();
-  toast('主题：' + THEMES[themeIdx].name, 1600);
+  toast(i18n.t('toast.theme', i18n.t(THEMES[themeIdx].nameKey)), 1600);
 }
 
 // ---------- fonts (宋 / 楷 / 黑) ----------
 const FONTS = [
-  { id: 'song', icon: '宋', name: '宋体' },
-  { id: 'kai',  icon: '楷', name: '楷体' },
-  { id: 'hei',  icon: '黑', name: '黑体' },
+  { id: 'song', icon: '宋', nameKey: 'font.song' },
+  { id: 'kai',  icon: '楷', nameKey: 'font.kai' },
+  { id: 'hei',  icon: '黑', nameKey: 'font.hei' },
 ];
 let fontIdx = 0;
 try { fontIdx = Math.max(0, FONTS.findIndex(f => f.id === (document.documentElement.dataset.font || 'song'))); } catch (e) {}
@@ -1708,7 +1708,7 @@ function applyFont() {
   const f = FONTS[fontIdx];
   document.documentElement.dataset.font = f.id;
   try { localStorage.setItem('pw-font', f.id); } catch (e) {}
-  const label = '切换字体（当前：' + f.name + '）';
+  const label = i18n.t('font.toggleCurrent', i18n.t(f.nameKey));
   els.btnFont.textContent = f.icon; els.btnFont.title = label;
 }
 async function cycleFont() {
@@ -1716,7 +1716,7 @@ async function cycleFont() {
   applyFont();
   applyWeight();   // re-anchor the stored weight level to the new font's baseline (hei starts shadow-free)
   if (book) await repaginate();   // font metrics changed: rebuild the page table
-  toast('字体：' + FONTS[fontIdx].name, 1600);
+  toast(i18n.t('toast.font', i18n.t(FONTS[fontIdx].nameKey)), 1600);
 }
 
 // ---------- front light (PaperWhite backlight simulation) ----------
@@ -1869,6 +1869,7 @@ function openPanel(which) {
   } else {   // which === 'settings'
     els.settingsPanel.classList.remove('hidden');
     syncEscRadios();
+    syncLangRadio();
   }
 }
 function closePanels() {
@@ -1879,6 +1880,10 @@ function closePanels() {
 function syncEscRadios() {   // reflect the stored choice (readEscAction) in the radio group on every open
   const act = readEscAction();
   els.settingsPanel.querySelectorAll('input[name="esc-action"]').forEach((r) => { r.checked = (r.value === act); });
+}
+function syncLangRadio() {   // same pattern for the interface-language radios (pw-lang via i18n.js)
+  const lang = window.i18n ? window.i18n.lang : 'zh-CN';
+  els.settingsPanel.querySelectorAll('input[name="lang"]').forEach((r) => { r.checked = (r.value === lang); });
 }
 function toggleSettingsPanel() {
   if (els.settingsPanel.classList.contains('hidden')) openPanel('settings');
@@ -1913,8 +1918,8 @@ document.addEventListener('click', (e) => {
 function applyMode() {
   els.page.classList.toggle('paged', mode === 'paged');
   const m = mode === 'paged'
-    ? { icon: '▤', tip: '自动分页（Kindle 式）— 点击切换为连续滚动' }
-    : { icon: '↕', tip: '连续滚动 — 点击切换为自动分页' };
+    ? { icon: '▤', tip: i18n.t('mode.tipPaged') }
+    : { icon: '↕', tip: i18n.t('mode.tipScroll') };
   els.btnMode.textContent = m.icon;
   els.btnMode.title = m.tip;
 }
@@ -1946,7 +1951,7 @@ async function toggleMode() {
     place(frac);   // keep the reading position across the switch
   }
   updateUI();
-  toast(mode === 'paged' ? '已切换：自动分页' : '已切换：连续滚动', 1600);
+  toast(mode === 'paged' ? i18n.t('toast.modePaged') : i18n.t('toast.modeScroll'), 1600);
 }
 
 // ---------- position persistence (shelf) ----------
@@ -1995,22 +2000,22 @@ async function openDir() {
   try {
     const dir = await window.reader.openDir();
     if (!dir) return;   // user canceled the folder picker
-    toast('正在扫描目录…', 12000);
+    toast(i18n.t('toast.scanning'), 12000);
     startLibScanRefresh();
     try {
       const res = await window.reader.addBooksFromDir(dir);
-      if (!res || !res.ok) { toast('导入失败：' + ((res && res.error) || dir)); return; }
+      if (!res || !res.ok) { toast(i18n.t('toast.importFailed', (res && res.error) || dir)); return; }
       if (res.total === 0) {
-        toast('该目录下没有支持格式的书籍（.mobi/.azw/.azw3/.prc）');
+        toast(i18n.t('toast.noBooksInDir'));
       } else {
         const parts = [];
-        if (res.added > 0) parts.push('已加入 ' + res.added + ' 本');
-        if (res.skippedExisting > 0) parts.push(res.skippedExisting + ' 本已在书架上');
+        if (res.added > 0) parts.push(i18n.t('toast.added', res.added));
+        if (res.skippedExisting > 0) parts.push(i18n.t('toast.skipped', res.skippedExisting));
         let ms = 2600;
         if (res.failed && res.failed.length > 0) {
           const first = res.failed[0];
-          const name = ((first && first.path) || '').split(/[\\/]/).pop() || '未知文件';
-          parts.push(res.failed.length + ' 本解析失败已跳过（首个：' + name + '）');   // name the offender (drop.test precedent); longer display
+          const name = ((first && first.path) || '').split(/[\\/]/).pop() || i18n.t('unknown.file');
+          parts.push(i18n.t('toast.parseFailed', res.failed.length, name));   // name the offender (drop.test precedent); longer display
           ms = 4200;
         }
         toast(parts.join('，'), ms);
@@ -2019,7 +2024,7 @@ async function openDir() {
       stopLibScanRefresh();
     }
     renderLibrary();   // refresh the shelf with whatever was added
-  } catch (err) { toast('目录导入失败：' + ((err && err.message) || err)); }
+  } catch (err) { toast(i18n.t('toast.importDirFailed', (err && err.message) || err)); }
 }
 
 async function applyBook(res) {
@@ -2047,11 +2052,11 @@ async function applyBook(res) {
 
 async function loadBook(p) {
   flushPosition();
-  toast('正在打开…', 12000);
+  toast(i18n.t('toast.opening'), 12000);
   let res;
   try { res = await window.reader.openBook(p); }
-  catch (e) { toast('打开失败：' + e.message); return; }
-  if (!res || !res.ok) { toast('无法打开：' + (res && res.error || p)); return; }
+  catch (e) { toast(i18n.t('toast.openFailed', e.message)); return; }
+  if (!res || !res.ok) { toast(i18n.t('toast.cannotOpen', (res && res.error) || p)); return; }
   applyBook(res);
 }
 
@@ -2111,7 +2116,7 @@ async function renderLibrary() {
     // Books exist but all filtered out: the no-match state. Text via textContent
     // (injection-safe); the empty-state hero NEVER appears while searching.
     els.libSearch.classList.remove('hidden');
-    els.libNomatchText.textContent ='没有匹配「' + q + '」的书';
+    els.libNomatchText.textContent = i18n.t('search.noMatch', q);
     els.libNoMatch.classList.remove('hidden');
     els.libEmpty.classList.add('hidden');
     els.libGrid.classList.add('hidden');
@@ -2153,27 +2158,27 @@ async function renderLibrary() {
 
     const title = document.createElement('div');
     title.className = 'lib-title';
-    title.textContent = b.title || (b.path ? b.path.split(/[\\/]/).pop() : '未知书籍');
+    title.textContent = b.title || (b.path ? b.path.split(/[\\/]/).pop() : i18n.t('unknown.book'));
 
     const author = document.createElement('div');
     author.className = 'lib-author';
-    author.textContent = b.author || '未知作者';
+    author.textContent = b.author || i18n.t('unknown.author');
 
     const meta = document.createElement('div');
     meta.className = 'lib-meta';
     const parts = [];
     if (b.lastOpened) parts.push(fmtTime(b.lastOpened));
-    if (b.chapter > 0) parts.push('第 ' + (b.chapter + 1) + ' 章');
+    if (b.chapter > 0) parts.push(i18n.t('progress.chapter', b.chapter + 1));
     meta.textContent = parts.join(' · ');
 
     const del = document.createElement('button');
     del.className = 'lib-remove';
     del.textContent = '✕';
-    del.title = '从书架移除';
+    del.title = i18n.t('remove.title');
     del.addEventListener('click', async (e) => {
       e.stopPropagation();
       const name = b.title || b.path;
-      if (!window.confirm('确定从书架移除「' + name + '」？\n（不会删除原文件）')) return;
+      if (!window.confirm(i18n.t('remove.confirm', name))) return;
       try { await window.reader.removeBook(b.path); } catch (err) { /* ignore */ }
       renderLibrary();
     });
@@ -2236,9 +2241,9 @@ els.libMenuSave.addEventListener('click', async () => {
   if (!p) return;
   try {
     const res = await window.reader.saveAs(p);
-    if (res && res.ok) toast('已保存到：' + res.out, 2600);
-    else if (!(res && res.canceled)) toast('保存失败：' + ((res && res.error) || '未知错误'));
-  } catch (err) { toast('保存失败：' + (err && err.message || err)); }
+    if (res && res.ok) toast(i18n.t('toast.savedTo', res.out), 2600);
+    else if (!(res && res.canceled)) toast(i18n.t('toast.saveFailed', (res && res.error) || i18n.t('unknown.error')));
+  } catch (err) { toast(i18n.t('toast.saveFailed', (err && err.message) || err)); }
 });
 els.libMenuReveal.addEventListener('click', async () => {
   const p = libMenuPath;
@@ -2246,8 +2251,8 @@ els.libMenuReveal.addEventListener('click', async () => {
   if (!p) return;
   try {
     const res = await window.reader.revealInFolder(p);
-    if (res && !res.ok) toast('无法打开所在目录：' + (res.error || ''));
-  } catch (err) { toast('无法打开所在目录：' + (err && err.message || err)); }
+    if (res && !res.ok) toast(i18n.t('toast.revealFailed', res.error || ''));
+  } catch (err) { toast(i18n.t('toast.revealFailed', (err && err.message) || err)); }
 });
 
 // ---------- events ----------
@@ -2294,6 +2299,11 @@ $('#btn-size').addEventListener('click', toggleSizePanel);
 els.btnSettings.addEventListener('click', toggleSettingsPanel);
 els.settingsPanel.querySelectorAll('input[name="esc-action"]').forEach((r) => {
   r.addEventListener('change', () => { try { localStorage.setItem('pw-esc-action', r.value); } catch (e) {} });
+});
+// Interface language: radio → i18n.setLang (persists pw-lang, re-translates static DOM,
+// fires 'pw-lang-changed' below which refreshes dynamic labels + tells the main process).
+els.settingsPanel.querySelectorAll('input[name="lang"]').forEach((r) => {
+  r.addEventListener('change', () => { if (window.i18n) window.i18n.setLang(r.value); });
 });
 els.sizeSlider.addEventListener('input', () => {
   // live preview while dragging; the settle pass is deferred until release
@@ -2758,7 +2768,7 @@ function enterNoodleMode() {
       noodleState = 'cornered';            // landed — steady corner state
       document.documentElement.classList.remove('noodle-anim');   // drag/resize snappy again
       els.noodleScene.classList.remove('hidden');                // the bowl peeks from the corner device
-      toast('🍜 泡面时间 · 点击设备或按 Esc 恢复');   // both restore paths named: click the corner device / press Esc (D4)
+      toast(i18n.t('noodle.hint'));   // both restore paths named: click the corner device / press Esc (D4)
       syncIgnoreMouse();   // re-evaluate pass-through for the new (tiny) device rect
     }, NOODLE_ANIM_MS);
   }
@@ -2888,7 +2898,7 @@ try {
     });
   }
   if (window.reader && typeof window.reader.onAutoOpenError === 'function') {
-    window.reader.onAutoOpenError((msg) => { diag('onAutoOpenError: ' + msg); toast('无法打开：' + (msg || '未知错误')); });
+    window.reader.onAutoOpenError((msg) => { diag('onAutoOpenError: ' + msg); toast(i18n.t('toast.cannotOpen', msg || i18n.t('unknown.error'))); });
   }
 } catch (e) { diag('auto-open registration failed: ' + (e && e.message)); }
 
@@ -2907,7 +2917,7 @@ try {
       if (!hasFiles(e)) return;
       e.preventDefault();
       setIgnoreMouse(false);   // idempotent: capture for the drop (already false in zen)
-      if (!dropHintShown) { dropHintShown = true; toast('松开以打开书籍', 1500); }
+      if (!dropHintShown) { dropHintShown = true; toast(i18n.t('drop.hint'), 1500); }
     } catch (err) { /* a drag handler must never throw */ }
   });
   window.addEventListener('dragenter', (e) => {
@@ -2915,7 +2925,7 @@ try {
       if (!hasFiles(e)) return;
       e.preventDefault();
       setIgnoreMouse(false);   // idempotent: capture for the drop (already false in zen)
-      if (!dropHintShown) { dropHintShown = true; toast('松开以打开书籍', 1500); }
+      if (!dropHintShown) { dropHintShown = true; toast(i18n.t('drop.hint'), 1500); }
     } catch (err) { /* a drag handler must never throw */ }
   });
   window.addEventListener('dragleave', () => {
@@ -2931,11 +2941,11 @@ try {
       syncIgnoreMouse();       // restore normal pass-through semantics before opening
       dropHintShown = false;   // session ended: allow the hint again next time
       const paths = Array.from(e.dataTransfer.files).map((f) => f.path).filter(Boolean);
-      if (paths.length === 0) { toast('无法读取文件路径，请重试'); return; }
+      if (paths.length === 0) { toast(i18n.t('drop.noPaths')); return; }
       window.reader.selectDrop(paths).then((sel) => {
         if (sel && sel.ok) loadBook(sel.path);   // zero-change reuse of the existing opener
-        else toast('不支持的文件格式：' + (((sel && sel.names) || []).join(', ')));
-      }).catch((err) => toast('打开失败：' + (err && err.message)));
+        else toast(i18n.t('drop.unsupported', (((sel && sel.names) || []).join(', '))));
+      }).catch((err) => toast(i18n.t('toast.openFailed', err && err.message)));
     } catch (err) { /* a drag handler must never throw */ }
   });
 } catch (e) { diag('drop registration failed: ' + (e && e.message)); }
@@ -2944,6 +2954,22 @@ try {
 window.addEventListener('beforeunload', flushPosition);
 
 // ---------- init ----------
+i18n.apply();   // translate all static data-i18n* text for the detected/stored language
+try { if (window.reader && typeof window.reader.setLang === 'function') window.reader.setLang(i18n.lang); } catch (e) {}
+
+// Language switched in settings: refresh every DYNAMIC label (static DOM was already
+// re-translated by i18n.apply inside setLang), then inform the main process so tray
+// menus / dialog titles follow along.
+window.addEventListener('pw-lang-changed', () => {
+  applyTheme();
+  applyFont();
+  applyMode();
+  updateUI();   // page indicator ("页 x / y" / "Page x of y")
+  if (!els.library.classList.contains('hidden')) renderLibrary();   // shelf cards (未知书籍/第 X 章…)
+  syncLangRadio();
+  try { if (window.reader && typeof window.reader.setLang === 'function') window.reader.setLang(i18n.lang); } catch (e) {}
+});
+
 applyTheme();
 applyFont();
 applySize();

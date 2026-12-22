@@ -240,6 +240,7 @@ test('S1-⑪ PLAN TWO invariant: no window geometry mutation, no new window IPC 
     'dialog:open-dir', 'library:add-dir',   // S3 「打开目录」: app-domain channels (design decision 7)
     'window:set-ignore-mouse', 'window:set-always-on-top', 'window:set-fullscreen', 'window:quit', 'window:minimize',   // tasks_3#5 tray channel
     'ui:capture',
+    'ui:set-lang',   // i18n: interface-language sync (dialogs / tray labels in main) — app-domain, not window geometry
   ]);
   for (const ch of channels) assert(KNOWN.has(ch), 'no new IPC channel in preload.js, found: ' + ch);
 });

@@ -8,6 +8,25 @@ const fs = require('fs');
 const crypto = require('crypto');
 const bookLoader = require('./book-loader');
 
+// ---------- interface language (locale packs shared with the renderer) ----------
+// The packs are UMD: requiring them populates globalThis.I18N_PACKS. Default is
+// zh-CN; the renderer sends its actual choice via 'ui:set-lang' at startup and on
+// every change, so dialogs/tray follow the interface language live.
+require('./locales/zh-CN');
+require('./locales/en-US');
+let uiLang = 'zh-CN';
+function t(key) {
+  const packs = globalThis.I18N_PACKS || {};
+  const args = Array.prototype.slice.call(arguments, 1);
+  let s = (packs[uiLang] || {})[key];
+  if (s == null && uiLang !== 'zh-CN') s = (packs['zh-CN'] || {})[key];
+  if (s == null) return key;
+  for (let i = 0; i < args.length; i++) {
+    s = s.split('{' + i + '}').join(String(args[i]));
+  }
+  return s;
+}
+
 // In headless / remote / CI sessions the GPU compositor can block app 'ready'.
 // Disabling hardware acceleration makes startup deterministic here (harmless otherwise).
 try { app.disableHardwareAcceleration(); } catch (e) { /* ignore */ }
@@ -257,7 +276,7 @@ ipcMain.handle('dialog:open', async () => {
 
 ipcMain.handle('dialog:open-dir', async () => {
   const res = await dialog.showOpenDialog(win, {
-    title: '选择书籍目录',
+    title: t('main.dialog.openDir'),
     properties: ['openDirectory'],
   });
   if (res.canceled || !res.filePaths.length) return null;
@@ -301,16 +320,16 @@ ipcMain.handle('library:get', () => {
 // the batch ({path, error} lands in failed[]). Never touches currentBook — each
 // book is registered via registerBook() (ingest + destroy handle).
 ipcMain.handle('library:add-dir', async (_e, dir) => {
-  if (typeof dir !== 'string' || !dir) return { ok: false, error: '缺少目录参数' };
+  if (typeof dir !== 'string' || !dir) return { ok: false, error: t('main.err.missingDirParam') };
   let st = null;
   try { st = fs.statSync(dir); } catch (e) { /* missing/unreadable */ }
   if (!fs.existsSync(dir) || !st || !st.isDirectory()) {
-    return { ok: false, dir, error: '目录不存在或不可读' };
+    return { ok: false, dir, error: t('main.err.dirUnreadable') };
   }
 
   const scan = bookLoader.scanDirForBooks(dir);
   if (!scan.ok) {
-    return { ok: false, dir, error: scan.reason === 'not-a-directory' ? '所选路径不是目录' : '目录无法读取' };
+    return { ok: false, dir, error: scan.reason === 'not-a-directory' ? t('main.err.notADirectory') : t('main.err.cannotReadDir') };
   }
 
   // Dedup pre-check by shelf key (sha1 of the resolved path — same identity as
@@ -329,13 +348,13 @@ ipcMain.handle('library:remove', (_e, p) => {
 // location chosen in the native save dialog (the shelf entry and the original
 // are left untouched).
 ipcMain.handle('library:save-as', async (_e, p) => {
-  if (!p || !fs.existsSync(p)) return { ok: false, error: '文件不存在或已移动' };
+  if (!p || !fs.existsSync(p)) return { ok: false, error: t('main.err.fileMissing') };
   const res = await dialog.showSaveDialog(win, {
-    title: '另存为…',
+    title: t('main.dialog.saveAs'),
     defaultPath: path.basename(p),
     filters: [
       { name: 'MOBI / Kindle', extensions: ['mobi', 'azw', 'azw3', 'prc'] },
-      { name: '所有文件', extensions: ['*'] },
+      { name: t('main.dialog.allFiles'), extensions: ['*'] },
     ],
   });
   if (res.canceled || !res.filePath) return { ok: false, canceled: true };
@@ -349,7 +368,7 @@ ipcMain.handle('library:save-as', async (_e, p) => {
 
 // "打开所在目录" — open the system file browser with the original file selected.
 ipcMain.handle('library:reveal', (_e, p) => {
-  if (!p) return { ok: false, error: '缺少文件路径' };
+  if (!p) return { ok: false, error: t('main.err.missingFilePath') };
   try {
     shell.showItemInFolder(p);
     return { ok: true };
@@ -411,18 +430,28 @@ ipcMain.on('window:quit', () => { app.quit(); });
 // ---------- tray (tasks_3#5): "最小化到托盘" — main owns the Tray; renderer only asks ----------
 let tray = null;
 const TRAY_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAARUlEQVR4nGNgGAWjYBRQCLQ1FP4j4+HjAGINHlkOIFZs1AED7gCqOGrUAaMOGHXAqANGHTBgDkDXTG086gCSomMUjAgAAPPf1FhjY0lwAAAAAElFTkSuQmCC';   // 32×32 inline PNG — zero deps, no asset file
+function buildTrayMenu() {   // rebuilt on language change so labels follow the interface language
+  return Menu.buildFromTemplate([
+    { label: t('main.tray.show'), click: () => { if (win) { win.show(); win.focus(); } } },
+    { label: t('menu.quit'), click: () => app.quit() },
+  ]);
+}
 function ensureTray() {   // lazy: created on first minimize request
   if (tray) return tray;
   tray = new Tray(nativeImage.createFromDataURL(TRAY_ICON_DATA_URL));
   tray.setToolTip('PaperWhite Reader');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '显示', click: () => { if (win) { win.show(); win.focus(); } } },
-    { label: '退出程序', click: () => app.quit() },
-  ]));
+  tray.setContextMenu(buildTrayMenu());
   tray.on('click', () => { if (win) { win.show(); win.focus(); } });   // left click restores the window
   return tray;
 }
 ipcMain.on('window:minimize', () => { ensureTray(); if (!win) return; try { win.hide(); } catch (e) { /* ignore */ } });
+
+// Renderer language sync: sent at startup and on every settings change.
+ipcMain.on('ui:set-lang', (_e, lang) => {
+  if (lang !== 'zh-CN' && lang !== 'en-US') return;
+  uiLang = lang;
+  if (tray) tray.setContextMenu(buildTrayMenu());   // live-update the tray menu if it exists
+});
 
 // E-ink flip: capture the current window frame as a dataURL (renderer animates
 // a per-pixel transition from this frame to the next).

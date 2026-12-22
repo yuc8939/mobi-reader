@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('reader', {
   setFullScreen: (v) => ipcRenderer.send('window:set-fullscreen', !!v),
   quit: () => ipcRenderer.send('window:quit'),
   minimizeToTray: () => ipcRenderer.send('window:minimize'),   // tasks_3#5: Esc → hide to tray (main owns the Tray)
+  setLang: (lang) => ipcRenderer.send('ui:set-lang', lang),   // interface language sync (dialogs / tray labels in main)
   // e-ink flip: capture the current window frame as a dataURL (the renderer
   // crops it to the reader area and animates a per-pixel transition)
   captureScreen: () => ipcRenderer.invoke('ui:capture'),

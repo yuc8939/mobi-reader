@@ -23,6 +23,13 @@ function createAppEnv() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
     .replace(/<script\b[^>]*>\s*<\/script>/gi, '')   // inject renderer.js ourselves, AFTER the shims
     .replace(/<link\b[^>]*>\s*/gi, '');              // no CSS: the synthetic model replaces layout
+  // i18n stack: locale packs + helper must exist before renderer.js runs (it
+  // calls i18n.t at top level). Same-realm eval keeps window.I18N_PACKS wiring.
+  const i18nSrc = [
+    fs.readFileSync(path.join(ROOT, 'locales', 'zh-CN.js'), 'utf8'),
+    fs.readFileSync(path.join(ROOT, 'locales', 'en-US.js'), 'utf8'),
+    fs.readFileSync(path.join(ROOT, 'i18n.js'), 'utf8'),
+  ].join('\n;\n');
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'renderer.js'), 'utf8');
   // PLAN TWO preload surface: the window never moves/resizes, so there is NO
   // zen-toggle / drag / resize bridge — only pass-through control + quit.
@@ -35,6 +42,10 @@ function createAppEnv() {
     runScripts: 'dangerously',
     pretendToBeVisual: true,                          // requestAnimationFrame
     beforeParse(window) {
+      // Pin the interface language to zh-CN: most behavior tests pin Chinese
+      // strings verbatim (shelf title, toasts, menu labels). The i18n layer is
+      // exercised separately; here we just make the default deterministic.
+      try { window.localStorage.setItem('pw-lang', 'zh-CN'); } catch (e) {}
       // jsdom lacks ResizeObserver (used at renderer.js top level)
       window.ResizeObserver = class ResizeObserver {
         observe() {} unobserve() {} disconnect() {}
@@ -138,7 +149,7 @@ window.enterNoodleMode = enterNoodleMode;
 window.exitNoodleMode  = exitNoodleMode;
 window.noodleCornerRect = noodleCornerRect;   // S3: boundary checks on the clamped corner target
 window.__setLastPointer = (p) => { lastPointer = p; };`;
-  dom.window.eval(rendererSrc + hook);
+  dom.window.eval(i18nSrc + '\n;\n' + rendererSrc + hook);
   dom.__calls = calls;
   return dom;
 }

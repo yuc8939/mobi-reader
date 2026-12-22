@@ -33,6 +33,8 @@
       "fonts.css",
       "theme-init.js",
       "book-loader.js",
+      "i18n.js",
+      "locales",
       "fonts"
     ],
     "win": {

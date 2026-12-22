@@ -74,10 +74,23 @@ test('A3 settings panel structure pin (index.html): hidden by default, three esc
     assert(mV, 'each esc-action radio needs a value attribute: <input' + r[1] + '>');
     vals.push(mV[1]);
     assert(!/\bchecked\b/.test(r[1]), 'no radio may carry a checked attribute (renderer syncEscRadios decides): <input' + r[1] + '>');
-    texts.push(r[2].trim());
+    // i18n: labels ride on <span data-i18n="…">; pin the visible text verbatim
+    const mS = /<span data-i18n="([^"]+)">([^<]*)<\/span>/.exec(r[2].trim());
+    assert(mS, 'each esc-action label must wrap its text in <span data-i18n="…">: got ' + r[2].trim());
+    texts.push([mS[1], mS[2]]);
   }
   assertEq(vals.join(','), 'quit,tray,noodle', 'radio value order must be exactly quit/tray/noodle (got: ' + vals.join(',') + ')');
-  assertEq(texts.join('|'), '退出程序|最小化到托盘|盖泡面', 'label texts must match verbatim (got: ' + texts.join('|') + ')');
+  // each span's key must exist in both locale packs, with the original Chinese wording
+  const zh = (require('../locales/zh-CN.js'), globalThis.I18N_PACKS['zh-CN']);
+  require('../locales/en-US.js');
+  const en = globalThis.I18N_PACKS['en-US'];
+  assertEq(texts.map((t) => t[0]).join(','), 'settings.escQuit,settings.escTray,settings.escNoodle',
+    'label i18n keys must be settings.escQuit/escTray/escNoodle (got: ' + texts.map((t) => t[0]).join(',') + ')');
+  assertEq(texts.map((t) => t[1]).join('|'), '退出程序|最小化到托盘|盖泡面', 'label texts must match verbatim (got: ' + texts.map((t) => t[1]).join('|') + ')');
+  for (const [k, v] of texts) {
+    assertEq(zh[k], v, 'zh-CN pack value for ' + k + ' matches the markup text');
+    assert(typeof en[k] === 'string' && en[k].length > 0, 'en-US pack has a non-empty value for ' + k);
+  }
   // #btn-settings exists, carries icon-btn, and lives inside #topbar (before </header>)
   const mBtn = /<button id="btn-settings"([^>]*)>/.exec(html);
   assert(mBtn, '#btn-settings button must exist in index.html');
@@ -169,8 +182,13 @@ test('A2 main pin: Tray owned by main, lazy on window:minimize; Alt+F4 close unt
   assert(src.includes('new Tray('), 'main.js must construct new Tray(...)');
   assert(src.includes('nativeImage.createFromDataURL('), 'tray icon must come from nativeImage.createFromDataURL(');
   assert(/data:image\/png;base64/.test(src), 'tray icon must be an inline data:image/png;base64 constant (no asset file)');
-  assert(/label:\s*'显示'/.test(src), "menu template must contain the label 「显示」");
-  assert(/label:\s*'退出程序',\s*click:\s*\(\)\s*=>\s*app\.quit\(\)/.test(src), "menu item 「退出程序」 must click → app.quit()");
+  // i18n: tray labels ride on t(); pin the calls AND that the zh-CN pack still
+  // carries the original 「显示」/「退出程序」 wording.
+  assert(/label:\s*t\(\s*'main\.tray\.show'\s*\)/.test(src), "menu template must contain the label t('main.tray.show')");
+  assert(/label:\s*t\(\s*'menu\.quit'\s*\),\s*click:\s*\(\)\s*=>\s*app\.quit\(\)/.test(src), "menu item 「退出程序」 must click → app.quit()");
+  require('../locales/zh-CN.js');   // UMD: populates globalThis.I18N_PACKS in Node
+  assertEq(globalThis.I18N_PACKS['zh-CN']['main.tray.show'], '显示', "the zh-CN pack's main.tray.show reads 显示");
+  assertEq(globalThis.I18N_PACKS['zh-CN']['menu.quit'], '退出程序', "the zh-CN pack's menu.quit reads 退出程序");
   const clickAt = src.indexOf("tray.on('click'");
   assert(clickAt >= 0, "main.js must bind tray.on('click')");
   const handler = src.slice(clickAt, clickAt + 200);
@@ -188,8 +206,12 @@ test('A5 settings panel HTML pin: head reads 选择ESC键的功能; the old bare
   const end = html.indexOf('<!-- TOC drawer -->', start);
   assert(end > start, 'the <!-- TOC drawer --> marker must follow the #settings-panel block');
   const block = html.slice(start, end);
-  assert(/<div class="lp-head"><span>选择ESC键的功能<\/span><\/div>/.test(block),
-    '#settings-panel head must read exactly <div class="lp-head"><span>选择ESC键的功能</span></div>');
+  // i18n: the head text rides on data-i18n="settings.escTitle"; pin the markup
+  // shape AND that the zh-CN pack still carries 「选择ESC键的功能」.
+  assert(/<div class="lp-head"><span data-i18n="settings\.escTitle">选择ESC键的功能<\/span><\/div>/.test(block),
+    '#settings-panel head must read <div class="lp-head"><span data-i18n="settings.escTitle">选择ESC键的功能</span></div>');
+  require('../locales/zh-CN.js');   // UMD: populates globalThis.I18N_PACKS in Node
+  assertEq(globalThis.I18N_PACKS['zh-CN']['settings.escTitle'], '选择ESC键的功能', "the zh-CN pack's settings.escTitle reads 选择ESC键的功能");
   assert(!/<span>设置<\/span>/.test(block), 'the old bare 设置 title span must be gone from the panel');
 });
 

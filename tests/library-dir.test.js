@@ -216,8 +216,12 @@ test('library-dir C(main): both new channels are registered — dialog:open-dir 
 
 test('library-dir C(main): the dir dialog uses properties:[\'openDirectory\'] with the pinned title', () => {
   const src = mainSrc();
-  assert(/ipcMain\.handle\(\s*'dialog:open-dir'[\s\S]{0,500}?title:\s*'选择书籍目录'/.test(src),
-    "the dir dialog carries title '选择书籍目录'");
+  // i18n: the title now rides on t('main.dialog.openDir'); pin the call AND
+  // that the zh-CN pack still carries the original 「选择书籍目录」.
+  assert(/ipcMain\.handle\(\s*'dialog:open-dir'[\s\S]{0,500}?title:\s*t\(\s*'main\.dialog\.openDir'\s*\)/.test(src),
+    "the dir dialog carries title t('main.dialog.openDir')");
+  require('../locales/zh-CN.js');   // UMD: populates globalThis.I18N_PACKS in Node
+  assertEq(globalThis.I18N_PACKS['zh-CN']['main.dialog.openDir'], '选择书籍目录', "the zh-CN pack's main.dialog.openDir reads 选择书籍目录");
   assert(/ipcMain\.handle\(\s*'dialog:open-dir'[\s\S]{0,500}?properties:\s*\[\s*'openDirectory'\s*\]/.test(src),
     "the dir dialog uses properties:['openDirectory'] (a folder picker, not a file filter)");
 });
