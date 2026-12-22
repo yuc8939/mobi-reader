@@ -18,8 +18,8 @@ jobs:
             artifact_name: windows-portable
             artifact_path: dist/*.exe
           - os: macos-latest
-            artifact_name: macos-zip
-            artifact_path: dist/*.zip
+            artifact_name: macos-dmg
+            artifact_path: dist/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -66,4 +66,4 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           files: |
             release-assets/*.exe
-            release-assets/*.zip
+            release-assets/*.dmg
