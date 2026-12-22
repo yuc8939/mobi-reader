@@ -725,16 +725,18 @@ body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
 
 /* ---------- settings panel ("按下 Esc 时" / 界面语言) — same e-paper strip as light/size ----------
     Identical chrome to #light-panel/#size-panel (same top calc, z 49, paper texture):
-    it reads as part of the display, never a floating card. Layout: VERTICAL stack of
-    .set-item rows — each SETTING GROUP (ESC 功能 / 界面语言) occupies exactly one row:
-    its title plus all its radios laid out horizontally (.set-item flex), and inside a
-    .set-row the label text sits beside its radio, vertically centered. The shelf
-    (#btn-settings-lib) opens the same panel, so it needs the SAME in-library top
-    overrides as #light-panel: clear the in-flow #lib-header (~50px), or the search
-    row on a populated shelf (~98px). On view switches renderer.js still hides it. */
+    it reads as part of the display, never a floating card. Layout: TWO-COLUMN GRID —
+    each setting group (.set-item, display:contents) contributes its title to column 1
+    and its .set-opts radio strip to column 2; column 1 auto-sizes to the WIDEST title,
+    so every group's first option starts at the same left edge (aligned across rows,
+    in any language). Inside a .set-row the label text sits beside its radio, vertically
+    centered. The shelf (#btn-settings-lib) opens the same panel, so it needs the SAME
+    in-library top overrides as #light-panel: clear the in-flow #lib-header (~50px), or
+    the search row on a populated shelf (~98px). On view switches renderer.js hides it. */
 #settings-panel {
   position: absolute; top: calc(var(--bezel) + var(--topbar-h)); left: var(--bezel); right: var(--bezel); z-index: 49;
-  display: flex; flex-direction: column; align-items: stretch; gap: 8px;   /* one setting group per row */
+  display: grid; grid-template-columns: auto 1fr; align-items: center;   /* one setting group per row */
+  column-gap: 16px; row-gap: 8px;
   padding: 12px 16px;
   background-color: var(--paper);
   background-image:
@@ -746,9 +748,12 @@ body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
    empty shelf clears #lib-header; populated shelf also clears the search row. */
 #app.in-library #settings-panel { top: calc(var(--bezel) + 50px); }
 #app.in-library.lib-populated #settings-panel { top: calc(var(--bezel) + 98px); }
-/* One setting group per row: title + all its radios on the same horizontal line. */
-.set-item { display: flex; align-items: center; gap: 16px; }
-#settings-panel .set-item .lp-head { margin-bottom: 0; flex: none; }   /* no stray vertical offset inside a row */
+/* One setting group per row: .set-item dissolves into the panel grid — its title lands
+   in column 1, its .set-opts strip in column 2. Column 1 auto-sizes to the widest title,
+   so every group's first option starts at the same left edge (options aligned). */
+.set-item { display: contents; }
+#settings-panel .set-item .lp-head { margin-bottom: 0; }   /* no stray vertical offset inside a row */
+.set-opts { display: flex; align-items: center; gap: 16px; }   /* title + all radios on one horizontal line */
 .set-row {
   display: flex; align-items: center; gap: 8px; padding: 4px 0;   /* text and radio on one horizontal line */
   color: var(--ink); font-size: 13px; cursor: pointer; white-space: nowrap;
