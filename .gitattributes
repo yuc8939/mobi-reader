@@ -1,0 +1,4 @@
+# Keep the whole tree LF on checkout, even where core.autocrlf=true
+# (GitHub Actions Windows runners set it globally). Tests slice renderer.js
+# source with LF-based markers, and mixed line endings cause false failures.
+* text=auto eol=lf

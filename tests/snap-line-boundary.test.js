@@ -21,7 +21,11 @@ const path = require('path');
 const { test } = require('./harness');
 
 // ---------- extract snapLineStart from renderer.js and bind a fake oracle ----
-const src = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
+// Normalize CRLF → LF: the repo stores LF, but Windows checkouts with
+// core.autocrlf=true (GitHub Actions runners set it globally) yield CRLF,
+// which would break the LF-based slice markers below.
+const src = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8')
+  .replace(/\r\n/g, '\n');
 const start = src.indexOf('function snapLineStart(');
 if (start < 0) throw new Error('snapLineStart not found in renderer.js');
 // The function ends at the first line that is exactly "}" after its opening.
