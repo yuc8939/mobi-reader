@@ -224,6 +224,15 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // Tray app: this window spends its life minimized / behind other windows.
+      // With throttling ON Chromium STOPS producing frames while occluded/minimized,
+      // which halts requestAnimationFrame callbacks AND ResizeObserver delivery —
+      // the renderer's repagination triggers (RO on #page/#page-content) would then
+      // never fire for height changes made while hidden, and settleAndSnap's frame-
+      // yield await could stall until the window reappeared. Keep frames alive so a
+      // device resize or restore settles deterministically. No render loop runs
+      // continuously (nothing animates when idle), so the cost is near zero.
+      backgroundThrottling: false,
     },
   });
   // Start click-through (normal mode): the pointer is unknown until the first

@@ -21,5 +21,6 @@ require('./theme-icons.test');
 require('./settings.test');
 require('./tray-icon.test');
 require('./broken-images.test');
+require('./snap-line-boundary.test');
 const { finish } = require('./harness');
 finish('unit tests').then((ok) => process.exit(ok ? 0 : 1));

@@ -446,6 +446,22 @@ body.dev-dragging *, body.dev-resizing * { cursor: grabbing; }
 /* Inline glyph images: footnote markers (①②), formula symbols, punctuation.
    These are tiny (height ≤ ~20px in the source) and must sit inside the text line. */
 .book-content img { max-width: 100%; height: auto; display: block; margin: .6em auto; }
+
+/* Paged mode — TALL-IMAGE FIT: cap a block image at ONE page's content-box
+   height (applyPagedGrid sets --img-max-h = #page clientHeight − topMargin, and
+   re-sets it on every layout change) so an oversized image is scaled DOWN to
+   fit its page instead of overflowing it. Pure display-time CSS: the source
+   image file is never modified or resampled. width:auto restores the intrinsic
+   aspect ratio once max-height binds (per css-sizing §5.2/§5.3, a max-height
+   violation on an auto-height box resolves by scaling BOTH dimensions), so the
+   picture is never squashed. This rule also reaches #page-display and the
+   pre-render twins (all .book-content inside #page.paged), which keeps the
+   pagination fit-probe measurements identical to what is displayed — a capped
+   image occupies ≤ one page, so it can no longer force single-char forced-
+   progress pages. normalizeImageFootprints pads the CAPPED footprint to the
+   line lattice afterwards; scroll mode never sets --img-max-h under #page.paged
+   (and toggleMode removes it), leaving continuous flow untouched. */
+#page.paged .book-content img:not(.inline-glyph) { max-height: var(--img-max-h, none); width: auto; }
 .book-content img.inline-glyph {
   display: inline-block; width: auto; max-width: none;
   /* height = 1em: the glyph image is exactly font-size tall, so it reads as a

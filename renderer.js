@@ -451,18 +451,17 @@ function applyPagedGrid() {
   const fs = parseFloat(getComputedStyle(els.content).fontSize) || 16;
   const lhInt = Math.max(8, Math.round(fs * 1.8));
   document.documentElement.style.setProperty('--body-lh', lhInt + 'px');
-  normalizeImageFootprints(lhInt);
   // USER'S DISPLAY RULE: first line of EVERY page 1.5*lh below the window top
   // (scroll offset = firstLineTop - topMargin, see computePageTops). #page's
   // padding-top = topMargin guarantees firstTop(0) >= topMargin, so page 0's
   // offset never clamps to 0 (which would show its first line at the 36px CSS
-  // padding instead of the rule's 48px).
-  els.page.style.paddingTop = Math.round(marginParam * lhInt) + 'px';
-  // Same display rule on the overlay: its first line sits topMargin below the
-  // window top. The overlay fills #page's padding box (absolute inset:0), so it
-  // needs its OWN padding-top — #page's padding does not inset absolutely
-  // positioned children.
-  els.pageDisplay.style.paddingTop = Math.round(marginParam * lhInt) + 'px';
+  // padding instead of the rule's 48px). Same rule on the overlay: its first
+  // line sits topMargin below the window top. The overlay fills #page's
+  // padding box (absolute inset:0), so it needs its OWN padding-top — #page's
+  // padding does not inset absolutely positioned children.
+  const topPad = Math.round(marginParam * lhInt);
+  els.page.style.paddingTop = topPad + 'px';
+  els.pageDisplay.style.paddingTop = topPad + 'px';
   // Viewport shrink: #page is flex:1 inside #page-wrap, so a bottom MARGIN on
   // #page (outside its padding box) shrinks clientHeight by EXACTLY the slack
   // — the viewport lands on a whole multiple of lhInt. The slack strip paints
@@ -472,6 +471,38 @@ function applyPagedGrid() {
   const vh0 = els.page.clientHeight;
   const slack = vh0 - Math.max(lhInt, Math.floor(vh0 / lhInt) * lhInt);
   els.page.style.marginBottom = slack + 'px';
+  // TALL-IMAGE FIT (display-time CSS only — the image FILE is never touched):
+  // cap every block image so a tall image can no longer overflow its page;
+  // style.css applies it with width:auto, which preserves the aspect ratio.
+  // The rule is scoped to #page.paged .book-content img — that selector context
+  // reaches all THREE layout contexts (live #page-content, #page-display
+  // overlay, pre-render twins), so fit probes and normalizeImageFootprints
+  // measure EXACTLY what gets displayed: the cap must be set BEFORE footprint
+  // normalization, or the first pass would pad an UNCAPPED height and need a
+  // second RO-driven pass to settle. It is computed from #page's FINAL
+  // clientHeight (after the slack shrink above) minus EVERYTHING else a page
+  // window holding this image must also fit:
+  //   - topPad        — the overlay's own padding-top,
+  //   - marginV       — the img's vertical margins (measured from a real block
+  //                     img; style.css `margin:.6em auto` ≈ 1.2em total),
+  //   - lhInt         — worst-case normalizeImageFootprints bottom pad (< lhInt),
+  //   - lhInt         — ONE text line: even the most degenerate page of a block
+  //                     that starts mid-block (a cut lands after an image and
+  //                     before its last caption char) keeps ≥1 char under the
+  //                     retained img. Without this reserve NO end fits beside
+  //                     the img, the strict-progress guard fires, and pagination
+  //                     degenerates into single-char OVERFLOW pages (bad1.azw3
+  //                     ch7: 「图」 alone on a page while the image overflows it).
+  let marginV = Math.ceil(2 * 0.6 * fs);            // fallback for .6em auto
+  const sampleImg = els.content.querySelector('img:not(.inline-glyph)');
+  if (sampleImg) {
+    const cs = getComputedStyle(sampleImg);
+    const mt = parseFloat(cs.marginTop), mbm = parseFloat(cs.marginBottom);
+    if (mt >= 0 && mbm >= 0 && Number.isFinite(mt + mbm)) marginV = Math.ceil(mt + mbm);
+  }
+  document.documentElement.style.setProperty('--img-max-h',
+    Math.max(lhInt, els.page.clientHeight - topPad - marginV - 2 * lhInt) + 'px');
+  normalizeImageFootprints(lhInt);
 }
 
 // ---------- image pagination tokens ----------
@@ -933,6 +964,12 @@ function charAtGlobal(c) {
 //    introduced by this rule — it is guaranteed absent by "cuts LINE-BOUNDARY exact +
 //    same-shape across the full text" (identical content at identical positions cuts
 //    identically, so no new orphan appears relative to the raw fit boundary).
+// ⑤ snapLineStart moves a cut LEFT only when it lands MID-LINE (both sides of the
+//    cut render on the same visual line) — an orphan-prevention pull, not a
+//    kinsoku one: the whole split line migrates to the next page instead of being
+//    torn after one character. Cuts already at a line boundary are untouched, so
+//    ①'s "no backward pull for content that fits" still holds for normal pages;
+//    this fires only where scrollHeight probing was blind (inside one line box).
 function snapWordStart(c, total) {
   if (c <= 0 || c >= total) return c;
   const tw = document.createTreeWalker(els.content, NodeFilter.SHOW_TEXT);
@@ -953,6 +990,70 @@ function snapWordStart(c, total) {
   }
   return c;
 }
+
+// ---------- line-boundary snap (computePageTops) ----------
+// The fit probe measures scrollHeight, which is INSENSITIVE inside one line box:
+// adding chars that still wrap onto the current line does not change it, so the
+// max-fit end can land MID-LINE. With a tall image eating most of the page this
+// produces an orphan-char page — "图" closes one page while "片权利和来源…"
+// opens the next (bad1.azw3 ch.7). snapLineStart fixes it: when the chars on
+// both sides of a cut render on the SAME visual line, pull the cut back to that
+// line's start — the whole line moves to the next page instead of being split.
+// Measurement uses Range client rects over the LIVE #page-content, which keeps
+// layout in paged mode (visibility:hidden), so no probe clone is needed. Chars
+// without a rect (display:none img-token, collapsed ws) report -1; two chars
+// count as same-line only when both have rects within 1px (distinct lines are
+// ≥ lhInt ≈ 8px apart — the lattice guarantees it).
+let rectProbeOk = null;   // lazy: does this DOM implement Range.getClientRects?
+function charTopGlobal(c) {
+  if (rectProbeOk === null) {
+    try { rectProbeOk = typeof document.createRange().getClientRects === 'function'; }
+    catch (e) { rectProbeOk = false; }
+  }
+  // jsdom / headless probes have no layout at all: report "no rect" for every
+  // char, which makes snapLineStart a conservative NO-OP there — pagination
+  // falls back to exactly the pre-fix cut behavior in those environments.
+  if (!rectProbeOk) return -1;
+  const tw = document.createTreeWalker(els.content, NodeFilter.SHOW_TEXT);
+  let acc = 0, n;
+  while ((n = tw.nextNode())) {
+    if (!passesFilter(n)) continue;
+    const len = n.nodeValue.length;
+    if (c < acc + len) {
+      const i = c - acc;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, Math.min(i + 1, len));
+      const rects = r.getClientRects();
+      for (let k = 0; k < rects.length; k++) {
+        if (rects[k].height > 0) return rects[k].top;
+      }
+      return -1;
+    }
+    acc += len;
+  }
+  return -1;
+}
+// Snap cut c to the start of the visual line it splits. Returns c unchanged
+// when the cut is already at a line boundary, when either side has no rect
+// (token/block edge — conservative: keep the raw cut), or when the line starts
+// at `min` (the page's own start — snapping there would stall progress; the
+// caller's strict-progress guard owns that case).
+function snapLineStart(c, min) {
+  if (c <= 0 || c >= undefined) return c;
+  const topPrev = charTopGlobal(c - 1);
+  if (topPrev < 0) return c;
+  const topNext = charTopGlobal(c);
+  if (topNext < 0 || Math.abs(topNext - topPrev) >= 1) return c;   // line boundary already
+  let s = c - 1;                       // walk back to the line's first rendered char
+  while (s > min) {
+    const t = charTopGlobal(s - 1);
+    if (t < 0 || Math.abs(t - topPrev) >= 1) break;
+    s--;
+  }
+  return s > min ? s : c;
+}
+
 function computePageTops() {
   const total = filteredTextLen(els.content);
   if (total === 0) { pageCharCuts = [0, 0]; pageLineCounts = [0]; return [0]; }
@@ -1056,6 +1157,15 @@ function computePageTops() {
     const start = cuts[cuts.length - 1];
     let next = snapWordStart(pageEnd(start), total);                        // max-fit end is final（见下方 kinsoku 契约）
     if (next <= start) next = start + 1;                         // guarantee strict progress (loop must terminate)
+    // MID-LINE ORPHAN FIX: pageEnd()'s scrollHeight probe cannot tell "last char
+    // of a line" from "any char of that same line", so the max-fit end may land
+    // mid-line — with a tall image eating most of the page this leaves an
+    // orphan-char page (bad1.azw3 ch.7: 「图」 ended one page, 「片权利和来源…」
+    // opened the next). snapLineStart pulls such a cut back to its line's start;
+    // min=start guarantees it never snaps to the page start itself (strict
+    // progress above already owns that case), so `next > start` still holds.
+    next = snapLineStart(next, start);
+    if (next <= start) next = Math.min(total, start + 1);        // belt-and-braces re-guard
     cuts.push(next);
   }
 
@@ -1948,6 +2058,8 @@ async function toggleMode() {
       if (els.content.style.paddingBottom) els.content.style.paddingBottom = '';
       // Undo the paged-mode integer-grid overrides (viewport shrink slack margin).
       document.documentElement.style.removeProperty('--body-lh');
+      // Undo the tall-image page-height cap (continuous flow needs no cap).
+      document.documentElement.style.removeProperty('--img-max-h');
       els.page.style.flex = '';
       els.page.style.paddingTop = '';   // applyPagedGrid's topMargin padding (display rule)
       els.page.style.marginBottom = '';
@@ -2437,7 +2549,15 @@ async function settleAndSnap() {
   // Yield two frames so the badge actually PAINTS before the synchronous
   // repaginateNow() pass blocks the main thread (otherwise the browser has no
   // chance to composite it until after the heavy pass — pointless feedback).
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // RACE a timer fallback: when the window is occluded/minimized Chromium stops
+  // producing frames and rAF never resolves — badge paint is best-effort, but
+  // settling MUST NOT stall (the table would stay stale until restore).
+  await new Promise(r => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; r(); } };
+    requestAnimationFrame(() => requestAnimationFrame(fin));
+    setTimeout(fin, 80);
+  });
   if (!book) { setLoading(false); return; }   // book closed while yielding
   await repaginateNow();           // rebuild the table for the new layout (settles images, single pass)
   // Apply the ABSOLUTE reading position to the new table: the page that now
@@ -2499,6 +2619,17 @@ window.addEventListener('resize', () => {
     requestAnimationFrame(() => { roRaf = false; repaginate({ deferSettle: true }); });
   });
   ro.observe(els.content);   // content box height changes with font size / zoom
+  // ALSO observe the viewport element itself as a SAFETY NET for pure HEIGHT
+  // changes: #page's clientHeight is what every page window is cut at, but it can
+  // change WITHOUT touching #page-content (whose box is width/font-driven only).
+  // The primary trigger lives in resizeDevice() — timer-driven and immune to the
+  // frame-production halt that silently disables ALL ResizeObserver delivery while
+  // a window is occluded/minimized. This observation catches any other --dev-* /
+  // viewport mutation we might add later. The slack marginBottom that applyPagedGrid
+  // writes on #page re-fires this observer once per settle pass (the intermediate
+  // '0px' write is synchronous between layout reads, so RO only ever sees the final
+  // size) — it converges after one extra pass.
+  ro.observe(els.page);      // viewport height: device resize / zen / font lattice
 }
 
 // ---------- window frame & zen (F11) — PLAN TWO: static fullscreen canvas ----------
@@ -2549,6 +2680,16 @@ function resizeDevice(w, h) {
   setDev(d.x, d.y,
     Math.max(DEVICE_MIN_W, Math.min(w, maxW)),
     Math.max(DEVICE_MIN_H, Math.min(h, maxH)));
+  // DETERMINISTIC height/width trigger: #page's clientHeight just changed and the
+  // page table is now stale. The RO on els.page (below) would catch this too — but
+  // ResizeObserver delivery rides on frame production, which Chromium HALTS while a
+  // window is occluded or minimized; a resize made in that state must still settle
+  // when frames resume. This call is timer-driven end-to-end (deferSettle's 260ms
+  // debounce + settleAndSnap's raced frame yield), so it fires regardless. Per-
+  // mousemove calls during a corner drag are cheap: keep-current-page-in-view only;
+  // the full rebuild happens once, debounced, after motion stops. repaginate() is a
+  // no-op without an open book (tests call resizeDevice on bare DOM).
+  repaginate({ deferSettle: true });
 }
 // Boot: center the device on the canvas (fitting it into small screens with a
 // margin so the default 820×1000 never overflows).

@@ -1,6 +1,6 @@
 {
   "name": "mobi-reader",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Electron MOBI reader with Kindle PaperWhite-style UI",
   "main": "main.js",
   "scripts": {
