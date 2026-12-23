@@ -500,8 +500,15 @@ function applyPagedGrid() {
     const mt = parseFloat(cs.marginTop), mbm = parseFloat(cs.marginBottom);
     if (mt >= 0 && mbm >= 0 && Number.isFinite(mt + mbm)) marginV = Math.ceil(mt + mbm);
   }
+  // Lattice-aligned cap: floor the available height to a whole multiple of
+  // lhInt so a capped image's footprint (height = cap) is already a multiple of
+  // the line lattice — normalizeImageFootprints then has NOTHING to pad on
+  // capped images. A non-aligned cap (e.g. 138px with lhInt 12) forced the pad
+  // walk into a 0↔6px cycle on every capped image (the noodle-mode infinite
+  // repagination bug).
+  const capAvail = els.page.clientHeight - topPad - marginV - 2 * lhInt;
   document.documentElement.style.setProperty('--img-max-h',
-    Math.max(lhInt, els.page.clientHeight - topPad - marginV - 2 * lhInt) + 'px');
+    Math.max(lhInt, Math.floor(capAvail / lhInt) * lhInt) + 'px');
   normalizeImageFootprints(lhInt);
 }
 
